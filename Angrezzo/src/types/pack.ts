@@ -132,10 +132,15 @@ export interface SpeechAttemptLog {
   revealedAt: string | null;
 }
 
+export type DailyGoalMinutes = 5 | 10 | 15;
+export type ComfortLevel = 'starting' | 'few_words' | 'can_read';
+
 export interface ProgressState {
   consentAcceptedAt: string | null;
   parentConsentConfirmed: boolean;
   preferredLocale: SupportedLocale;
+  dailyGoalMinutes: DailyGoalMinutes;
+  comfortLevel: ComfortLevel;
   completedSections: string[];
   questionResults: Record<
     string,

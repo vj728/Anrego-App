@@ -140,7 +140,7 @@ export default function WelcomeIntroScreen() {
 
           {/* Primary CTA button */}
           <Pressable
-            onPress={() => router.push('/mic-test')}
+            onPress={() => router.push('/onboarding-goal')}
             accessibilityRole="button"
             accessibilityLabel="Start Day 1"
             className="w-full items-center justify-center rounded-2xl bg-primary"

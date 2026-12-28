@@ -1,6 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { ProgressState, SupportedLocale } from '../types/pack';
+import type {
+  ComfortLevel,
+  DailyGoalMinutes,
+  ProgressState,
+  SupportedLocale,
+} from '../types/pack';
 
 const STORAGE_KEY = 'angrezzo.progress.v1';
 
@@ -8,6 +13,8 @@ export const DEFAULT_PROGRESS: ProgressState = {
   consentAcceptedAt: null,
   parentConsentConfirmed: false,
   preferredLocale: 'en-IN',
+  dailyGoalMinutes: 10,
+  comfortLevel: 'few_words',
   completedSections: [],
   questionResults: {},
   mistakeIds: [],
@@ -49,6 +56,20 @@ export async function updateConsent(parentConsentConfirmed: boolean): Promise<Pr
 export async function updatePreferredLocale(locale: SupportedLocale): Promise<ProgressState> {
   const current = await loadProgress();
   const next: ProgressState = { ...current, preferredLocale: locale };
+  await saveProgress(next);
+  return next;
+}
+
+export async function updateDailyGoal(dailyGoalMinutes: DailyGoalMinutes): Promise<ProgressState> {
+  const current = await loadProgress();
+  const next: ProgressState = { ...current, dailyGoalMinutes };
+  await saveProgress(next);
+  return next;
+}
+
+export async function updateComfortLevel(comfortLevel: ComfortLevel): Promise<ProgressState> {
+  const current = await loadProgress();
+  const next: ProgressState = { ...current, comfortLevel };
   await saveProgress(next);
   return next;
 }

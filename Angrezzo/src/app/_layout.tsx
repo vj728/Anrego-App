@@ -1,7 +1,10 @@
 import '../global.css';
 
 import { Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
-import { NotoSansDevanagari_500Medium } from '@expo-google-fonts/noto-sans-devanagari';
+import {
+  NotoSansDevanagari_500Medium,
+  NotoSansDevanagari_700Bold,
+} from '@expo-google-fonts/noto-sans-devanagari';
 import { Outfit_600SemiBold, Outfit_700Bold } from '@expo-google-fonts/outfit';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
@@ -18,6 +21,7 @@ export default function RootLayout() {
     Inter_500Medium,
     Inter_600SemiBold,
     NotoSansDevanagari_500Medium,
+    NotoSansDevanagari_700Bold,
   });
 
   useEffect(() => {
