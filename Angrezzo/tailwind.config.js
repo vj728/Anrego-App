@@ -22,6 +22,7 @@ module.exports = {
         body: ['Inter_500Medium'],
         'body-semibold': ['Inter_600SemiBold'],
         hindi: ['NotoSansDevanagari_500Medium'],
+        'hindi-semibold': ['NotoSansDevanagari_600SemiBold'],
       },
     },
   },

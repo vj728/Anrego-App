@@ -55,7 +55,7 @@ export default function WelcomeScreen() {
 
         {/* Primary CTA button */}
         <Pressable
-          onPress={() => router.push('/mic-test')}
+          onPress={() => router.push('/welcome-2')}
           accessibilityRole="button"
           accessibilityLabel="Get Started"
           className="mt-9 w-full items-center justify-center rounded-2xl bg-primary"
