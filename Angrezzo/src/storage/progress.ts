@@ -4,6 +4,7 @@ import type {
   ComfortLevel,
   DailyGoalMinutes,
   ProgressState,
+  ReminderPreference,
   SupportedLocale,
 } from '../types/pack';
 
@@ -15,6 +16,12 @@ export const DEFAULT_PROGRESS: ProgressState = {
   preferredLocale: 'en-IN',
   dailyGoalMinutes: 10,
   comfortLevel: 'few_words',
+  dailyReminder: {
+    enabled: true,
+    hour: 8,
+    minute: 0,
+    period: 'PM',
+  },
   completedSections: [],
   questionResults: {},
   mistakeIds: [],
@@ -70,6 +77,15 @@ export async function updateDailyGoal(dailyGoalMinutes: DailyGoalMinutes): Promi
 export async function updateComfortLevel(comfortLevel: ComfortLevel): Promise<ProgressState> {
   const current = await loadProgress();
   const next: ProgressState = { ...current, comfortLevel };
+  await saveProgress(next);
+  return next;
+}
+
+export async function updateDailyReminder(
+  dailyReminder: ReminderPreference
+): Promise<ProgressState> {
+  const current = await loadProgress();
+  const next: ProgressState = { ...current, dailyReminder };
   await saveProgress(next);
   return next;
 }

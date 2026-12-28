@@ -239,7 +239,7 @@ export default function OnboardingLevelScreen() {
 
   const handleNext = async () => {
     await updateComfortLevel(selectedLevel);
-    router.push('/mic-test');
+    router.push('/onboarding-reminder');
   };
 
   return (

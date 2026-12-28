@@ -134,6 +134,16 @@ export interface SpeechAttemptLog {
 
 export type DailyGoalMinutes = 5 | 10 | 15;
 export type ComfortLevel = 'starting' | 'few_words' | 'can_read';
+export type TimePeriod = 'AM' | 'PM';
+
+export interface ReminderPreference {
+  enabled: boolean;
+  /** 12-hour clock hour (1-12). */
+  hour: number;
+  /** Minute (0-59). */
+  minute: number;
+  period: TimePeriod;
+}
 
 export interface ProgressState {
   consentAcceptedAt: string | null;
@@ -141,6 +151,7 @@ export interface ProgressState {
   preferredLocale: SupportedLocale;
   dailyGoalMinutes: DailyGoalMinutes;
   comfortLevel: ComfortLevel;
+  dailyReminder: ReminderPreference;
   completedSections: string[];
   questionResults: Record<
     string,
