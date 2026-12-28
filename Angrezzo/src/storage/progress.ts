@@ -1,0 +1,83 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import type { ProgressState, SupportedLocale } from '../types/pack';
+
+const STORAGE_KEY = 'angrezzo.progress.v1';
+
+export const DEFAULT_PROGRESS: ProgressState = {
+  consentAcceptedAt: null,
+  parentConsentConfirmed: false,
+  preferredLocale: 'en-IN',
+  completedSections: [],
+  questionResults: {},
+  mistakeIds: [],
+  lastActiveQuestionId: null,
+};
+
+export async function loadProgress(): Promise<ProgressState> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_PROGRESS;
+    const parsed = JSON.parse(raw) as Partial<ProgressState>;
+    return {
+      ...DEFAULT_PROGRESS,
+      ...parsed,
+      questionResults: parsed.questionResults ?? {},
+      completedSections: parsed.completedSections ?? [],
+      mistakeIds: parsed.mistakeIds ?? [],
+    };
+  } catch {
+    return DEFAULT_PROGRESS;
+  }
+}
+
+export async function saveProgress(next: ProgressState): Promise<void> {
+  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+}
+
+export async function updateConsent(parentConsentConfirmed: boolean): Promise<ProgressState> {
+  const current = await loadProgress();
+  const next: ProgressState = {
+    ...current,
+    consentAcceptedAt: new Date().toISOString(),
+    parentConsentConfirmed,
+  };
+  await saveProgress(next);
+  return next;
+}
+
+export async function updatePreferredLocale(locale: SupportedLocale): Promise<ProgressState> {
+  const current = await loadProgress();
+  const next: ProgressState = { ...current, preferredLocale: locale };
+  await saveProgress(next);
+  return next;
+}
+
+export async function recordQuestionResult(
+  questionId: string,
+  firstAttemptCorrect: boolean,
+  attemptsUsed: number,
+  skipped: boolean
+): Promise<ProgressState> {
+  const current = await loadProgress();
+  const mistakes = new Set(current.mistakeIds);
+  if (!firstAttemptCorrect && !skipped) {
+    mistakes.add(questionId);
+  }
+  const next: ProgressState = {
+    ...current,
+    lastActiveQuestionId: questionId,
+    mistakeIds: [...mistakes],
+    questionResults: {
+      ...current.questionResults,
+      [questionId]: {
+        firstAttemptCorrect,
+        attemptsUsed,
+        skipped,
+        lastSeenAt: new Date().toISOString(),
+      },
+    },
+  };
+  await saveProgress(next);
+  return next;
+}

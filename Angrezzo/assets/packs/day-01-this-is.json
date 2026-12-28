@@ -1,0 +1,528 @@
+{
+  "id": "day-01-this-is",
+  "day": 1,
+  "titleEn": "This is",
+  "titleHi": "यह है",
+  "subtitleHi": "पास की एक चीज़ के लिए",
+  "consonantStartOnly": true,
+  "understand": [
+    {
+      "id": "d1-u-pos",
+      "pattern": "This is a ___.",
+      "hindi": "यह एक ___ है।",
+      "example": "This is a dog.",
+      "noun": "dog",
+      "emoji": "🐶",
+      "audioKey": "this-is-a-dog.mp3"
+    },
+    {
+      "id": "d1-u-neg",
+      "pattern": "This is not a ___.",
+      "hindi": "यह ___ नहीं है।",
+      "example": "This is not a cat.",
+      "noun": "cat",
+      "emoji": "🐱",
+      "audioKey": "this-is-not-a-cat.mp3"
+    },
+    {
+      "id": "d1-u-q",
+      "pattern": "Is this a ___?",
+      "hindi": "क्या यह एक ___ है?",
+      "example": "Is this a book?",
+      "noun": "book",
+      "emoji": "📘",
+      "audioKey": "is-this-a-book.mp3"
+    }
+  ],
+  "arrange": [
+    {
+      "id": "d1-arr-1",
+      "section": "arrange",
+      "sentenceType": "positive",
+      "noun": "dog",
+      "emoji": "🐶",
+      "words": ["dog", "This", "a", "is"],
+      "expected": "This is a dog.",
+      "accept": ["This is a dog."],
+      "hindiHint": "यह एक कुत्ता है।",
+      "audioKey": "this-is-a-dog.mp3"
+    },
+    {
+      "id": "d1-arr-2",
+      "section": "arrange",
+      "sentenceType": "positive",
+      "noun": "book",
+      "emoji": "📘",
+      "words": ["is", "book", "a", "This"],
+      "expected": "This is a book.",
+      "accept": ["This is a book."],
+      "hindiHint": "यह एक किताब है।",
+      "audioKey": "this-is-a-book.mp3"
+    },
+    {
+      "id": "d1-arr-3",
+      "section": "arrange",
+      "sentenceType": "negative",
+      "noun": "cat",
+      "emoji": "🐱",
+      "words": ["not", "cat", "This", "a", "is"],
+      "expected": "This is not a cat.",
+      "accept": ["This is not a cat."],
+      "hindiHint": "यह बिल्ली नहीं है।",
+      "audioKey": "this-is-not-a-cat.mp3"
+    },
+    {
+      "id": "d1-arr-4",
+      "section": "arrange",
+      "sentenceType": "question",
+      "noun": "pen",
+      "emoji": "🖊️",
+      "words": ["a", "this", "pen", "Is"],
+      "expected": "Is this a pen?",
+      "accept": ["Is this a pen?"],
+      "hindiHint": "क्या यह एक पेन है?",
+      "audioKey": "is-this-a-pen.mp3"
+    },
+    {
+      "id": "d1-arr-5",
+      "section": "arrange",
+      "sentenceType": "question",
+      "noun": "cup",
+      "emoji": "☕",
+      "words": ["cup", "Is", "a", "this"],
+      "expected": "Is this a cup?",
+      "accept": ["Is this a cup?"],
+      "hindiHint": "क्या यह एक कप है?",
+      "audioKey": "is-this-a-cup.mp3"
+    }
+  ],
+  "sayIt": [
+    {
+      "id": "d1-say-1",
+      "section": "say",
+      "sentenceType": "positive",
+      "noun": "dog",
+      "emoji": "🐶",
+      "promptEn": "Say: This is a dog.",
+      "promptHi": "बोलें: यह एक कुत्ता है।",
+      "expected": "This is a dog.",
+      "accept": ["This is a dog.", "It is a dog."],
+      "hintHi": "यह एक कुत्ता है।",
+      "hintEnTemplate": "This is a ___.",
+      "audioKey": "this-is-a-dog.mp3",
+      "m1DroppedAExample": "This is dog."
+    },
+    {
+      "id": "d1-say-2",
+      "section": "say",
+      "sentenceType": "positive",
+      "noun": "cat",
+      "emoji": "🐱",
+      "promptEn": "Say: This is a cat.",
+      "promptHi": "बोलें: यह एक बिल्ली है।",
+      "expected": "This is a cat.",
+      "accept": ["This is a cat.", "It is a cat."],
+      "hintHi": "यह एक बिल्ली है।",
+      "hintEnTemplate": "This is a ___.",
+      "audioKey": "this-is-a-cat.mp3",
+      "m1DroppedAExample": "This is cat."
+    },
+    {
+      "id": "d1-say-3",
+      "section": "say",
+      "sentenceType": "positive",
+      "noun": "book",
+      "emoji": "📘",
+      "promptEn": "Say: This is a book.",
+      "promptHi": "बोलें: यह एक किताब है।",
+      "expected": "This is a book.",
+      "accept": ["This is a book.", "It is a book."],
+      "hintHi": "यह एक किताब है।",
+      "hintEnTemplate": "This is a ___.",
+      "audioKey": "this-is-a-book.mp3",
+      "m1DroppedAExample": "This is book."
+    },
+    {
+      "id": "d1-say-4",
+      "section": "say",
+      "sentenceType": "positive",
+      "noun": "pen",
+      "emoji": "🖊️",
+      "promptEn": "Say: This is a pen.",
+      "promptHi": "बोलें: यह एक पेन है।",
+      "expected": "This is a pen.",
+      "accept": ["This is a pen.", "It is a pen."],
+      "hintHi": "यह एक पेन है।",
+      "hintEnTemplate": "This is a ___.",
+      "audioKey": "this-is-a-pen.mp3",
+      "m1DroppedAExample": "This is pen."
+    },
+    {
+      "id": "d1-say-5",
+      "section": "say",
+      "sentenceType": "negative",
+      "noun": "bag",
+      "emoji": "🎒",
+      "promptEn": "Say: This is not a bag.",
+      "promptHi": "बोलें: यह बैग नहीं है।",
+      "expected": "This is not a bag.",
+      "accept": ["This is not a bag.", "It is not a bag."],
+      "hintHi": "यह बैग नहीं है।",
+      "hintEnTemplate": "This is not a ___.",
+      "audioKey": "this-is-not-a-bag.mp3",
+      "m1DroppedAExample": "This is not bag."
+    },
+    {
+      "id": "d1-say-6",
+      "section": "say",
+      "sentenceType": "negative",
+      "noun": "cup",
+      "emoji": "☕",
+      "promptEn": "Say: This is not a cup.",
+      "promptHi": "बोलें: यह कप नहीं है।",
+      "expected": "This is not a cup.",
+      "accept": ["This is not a cup.", "It is not a cup."],
+      "hintHi": "यह कप नहीं है।",
+      "hintEnTemplate": "This is not a ___.",
+      "audioKey": "this-is-not-a-cup.mp3",
+      "m1DroppedAExample": "This is not cup."
+    },
+    {
+      "id": "d1-say-7",
+      "section": "say",
+      "sentenceType": "negative",
+      "noun": "chair",
+      "emoji": "🪑",
+      "promptEn": "Say: This is not a chair.",
+      "promptHi": "बोलें: यह कुर्सी नहीं है।",
+      "expected": "This is not a chair.",
+      "accept": ["This is not a chair.", "It is not a chair."],
+      "hintHi": "यह कुर्सी नहीं है।",
+      "hintEnTemplate": "This is not a ___.",
+      "audioKey": "this-is-not-a-chair.mp3",
+      "m1DroppedAExample": "This is not chair."
+    },
+    {
+      "id": "d1-say-8",
+      "section": "say",
+      "sentenceType": "question",
+      "noun": "phone",
+      "emoji": "📱",
+      "promptEn": "Ask: Is this a phone?",
+      "promptHi": "पूछें: क्या यह एक फ़ोन है?",
+      "expected": "Is this a phone?",
+      "accept": ["Is this a phone?"],
+      "hintHi": "क्या यह एक फ़ोन है?",
+      "hintEnTemplate": "Is this a ___?",
+      "audioKey": "is-this-a-phone.mp3",
+      "m1DroppedAExample": "Is this phone?"
+    },
+    {
+      "id": "d1-say-9",
+      "section": "say",
+      "sentenceType": "question",
+      "noun": "door",
+      "emoji": "🚪",
+      "promptEn": "Ask: Is this a door?",
+      "promptHi": "पूछें: क्या यह एक दरवाज़ा है?",
+      "expected": "Is this a door?",
+      "accept": ["Is this a door?"],
+      "hintHi": "क्या यह एक दरवाज़ा है?",
+      "hintEnTemplate": "Is this a ___?",
+      "audioKey": "is-this-a-door.mp3",
+      "m1DroppedAExample": "Is this door?"
+    },
+    {
+      "id": "d1-say-10",
+      "section": "say",
+      "sentenceType": "question",
+      "noun": "box",
+      "emoji": "📦",
+      "promptEn": "Ask: Is this a box?",
+      "promptHi": "पूछें: क्या यह एक डिब्बा है?",
+      "expected": "Is this a box?",
+      "accept": ["Is this a box?"],
+      "hintHi": "क्या यह एक डिब्बा है?",
+      "hintEnTemplate": "Is this a ___?",
+      "audioKey": "is-this-a-box.mp3",
+      "m1DroppedAExample": "Is this box?"
+    }
+  ],
+  "answer": [
+    {
+      "id": "d1-ans-1",
+      "section": "answer",
+      "polarity": "yes",
+      "noun": "cat",
+      "askedNoun": "cat",
+      "emoji": "🐱",
+      "questionText": "Is this a cat?",
+      "questionHi": "क्या यह एक बिल्ली है?",
+      "questionAudioKey": "is-this-a-cat.mp3",
+      "expected": "Yes, this is a cat.",
+      "accept": [
+        "Yes, it is.",
+        "Yes, this is a cat.",
+        "Yes, it is a cat."
+      ],
+      "hintHi": "हाँ, यह एक बिल्ली है।",
+      "hintEnTemplate": "Yes, this is a ___.",
+      "followUpEn": "Yes, this is a cat.",
+      "followUpAudioKey": "yes-this-is-a-cat.mp3",
+      "m1DroppedAExample": "Yes, this is cat."
+    },
+    {
+      "id": "d1-ans-2",
+      "section": "answer",
+      "polarity": "yes",
+      "noun": "book",
+      "askedNoun": "book",
+      "emoji": "📘",
+      "questionText": "Is this a book?",
+      "questionHi": "क्या यह एक किताब है?",
+      "questionAudioKey": "is-this-a-book.mp3",
+      "expected": "Yes, this is a book.",
+      "accept": [
+        "Yes, it is.",
+        "Yes, this is a book.",
+        "Yes, it is a book."
+      ],
+      "hintHi": "हाँ, यह एक किताब है।",
+      "hintEnTemplate": "Yes, this is a ___.",
+      "followUpEn": "Yes, this is a book.",
+      "followUpAudioKey": "yes-this-is-a-book.mp3",
+      "m1DroppedAExample": "Yes, this is book."
+    },
+    {
+      "id": "d1-ans-3",
+      "section": "answer",
+      "polarity": "yes",
+      "noun": "cup",
+      "askedNoun": "cup",
+      "emoji": "☕",
+      "questionText": "Is this a cup?",
+      "questionHi": "क्या यह एक कप है?",
+      "questionAudioKey": "is-this-a-cup.mp3",
+      "expected": "Yes, this is a cup.",
+      "accept": [
+        "Yes, it is.",
+        "Yes, this is a cup.",
+        "Yes, it is a cup."
+      ],
+      "hintHi": "हाँ, यह एक कप है।",
+      "hintEnTemplate": "Yes, this is a ___.",
+      "followUpEn": "Yes, this is a cup.",
+      "followUpAudioKey": "yes-this-is-a-cup.mp3",
+      "m1DroppedAExample": "Yes, this is cup."
+    },
+    {
+      "id": "d1-ans-4",
+      "section": "answer",
+      "polarity": "yes",
+      "noun": "phone",
+      "askedNoun": "phone",
+      "emoji": "📱",
+      "questionText": "Is this a phone?",
+      "questionHi": "क्या यह एक फ़ोन है?",
+      "questionAudioKey": "is-this-a-phone.mp3",
+      "expected": "Yes, this is a phone.",
+      "accept": [
+        "Yes, it is.",
+        "Yes, this is a phone.",
+        "Yes, it is a phone."
+      ],
+      "hintHi": "हाँ, यह एक फ़ोन है।",
+      "hintEnTemplate": "Yes, this is a ___.",
+      "followUpEn": "Yes, this is a phone.",
+      "followUpAudioKey": "yes-this-is-a-phone.mp3",
+      "m1DroppedAExample": "Yes, this is phone."
+    },
+    {
+      "id": "d1-ans-5",
+      "section": "answer",
+      "polarity": "yes",
+      "noun": "box",
+      "askedNoun": "box",
+      "emoji": "📦",
+      "questionText": "Is this a box?",
+      "questionHi": "क्या यह एक डिब्बा है?",
+      "questionAudioKey": "is-this-a-box.mp3",
+      "expected": "Yes, this is a box.",
+      "accept": [
+        "Yes, it is.",
+        "Yes, this is a box.",
+        "Yes, it is a box."
+      ],
+      "hintHi": "हाँ, यह एक डिब्बा है।",
+      "hintEnTemplate": "Yes, this is a ___.",
+      "followUpEn": "Yes, this is a box.",
+      "followUpAudioKey": "yes-this-is-a-box.mp3",
+      "m1DroppedAExample": "Yes, this is box."
+    },
+    {
+      "id": "d1-ans-6",
+      "section": "answer",
+      "polarity": "no",
+      "noun": "dog",
+      "askedNoun": "cat",
+      "emoji": "🐶",
+      "questionText": "Is this a cat?",
+      "questionHi": "क्या यह एक बिल्ली है?",
+      "questionAudioKey": "is-this-a-cat.mp3",
+      "expected": "No, this is not a cat.",
+      "accept": [
+        "No, this is not a cat.",
+        "No, it is not.",
+        "No, it is not a cat.",
+        "No, it is not. It is a dog.",
+        "No, it is not. This is a dog.",
+        "No, this is not a cat. This is a dog."
+      ],
+      "meaningMatchRules": [
+        {
+          "patterns": ["No, this is a dog.", "No, it is a dog."],
+          "feedbackCode": "missing_not",
+          "messageEn": "Your meaning is right. Now use not.",
+          "messageHi": "आपका मतलब सही है। अब \"not\" का उपयोग करें।"
+        }
+      ],
+      "hintHi": "नहीं, यह बिल्ली नहीं है।",
+      "hintEnTemplate": "No, this is not a ___.",
+      "followUpEn": "This is a dog.",
+      "followUpAudioKey": "this-is-a-dog.mp3",
+      "m1DroppedAExample": "No, this is not cat."
+    },
+    {
+      "id": "d1-ans-7",
+      "section": "answer",
+      "polarity": "no",
+      "noun": "pen",
+      "askedNoun": "book",
+      "emoji": "🖊️",
+      "questionText": "Is this a book?",
+      "questionHi": "क्या यह एक किताब है?",
+      "questionAudioKey": "is-this-a-book.mp3",
+      "expected": "No, this is not a book.",
+      "accept": [
+        "No, this is not a book.",
+        "No, it is not.",
+        "No, it is not a book.",
+        "No, it is not. It is a pen.",
+        "No, it is not. This is a pen.",
+        "No, this is not a book. This is a pen."
+      ],
+      "meaningMatchRules": [
+        {
+          "patterns": ["No, this is a pen.", "No, it is a pen."],
+          "feedbackCode": "missing_not",
+          "messageEn": "Your meaning is right. Now use not.",
+          "messageHi": "आपका मतलब सही है। अब \"not\" का उपयोग करें।"
+        }
+      ],
+      "hintHi": "नहीं, यह किताब नहीं है।",
+      "hintEnTemplate": "No, this is not a ___.",
+      "followUpEn": "This is a pen.",
+      "followUpAudioKey": "this-is-a-pen.mp3",
+      "m1DroppedAExample": "No, this is not book."
+    },
+    {
+      "id": "d1-ans-8",
+      "section": "answer",
+      "polarity": "no",
+      "noun": "bag",
+      "askedNoun": "chair",
+      "emoji": "🎒",
+      "questionText": "Is this a chair?",
+      "questionHi": "क्या यह एक कुर्सी है?",
+      "questionAudioKey": "is-this-a-chair.mp3",
+      "expected": "No, this is not a chair.",
+      "accept": [
+        "No, this is not a chair.",
+        "No, it is not.",
+        "No, it is not a chair.",
+        "No, it is not. It is a bag.",
+        "No, it is not. This is a bag.",
+        "No, this is not a chair. This is a bag."
+      ],
+      "meaningMatchRules": [
+        {
+          "patterns": ["No, this is a bag.", "No, it is a bag."],
+          "feedbackCode": "missing_not",
+          "messageEn": "Your meaning is right. Now use not.",
+          "messageHi": "आपका मतलब सही है। अब \"not\" का उपयोग करें।"
+        }
+      ],
+      "hintHi": "नहीं, यह कुर्सी नहीं है।",
+      "hintEnTemplate": "No, this is not a ___.",
+      "followUpEn": "This is a bag.",
+      "followUpAudioKey": "this-is-a-bag.mp3",
+      "m1DroppedAExample": "No, this is not chair."
+    },
+    {
+      "id": "d1-ans-9",
+      "section": "answer",
+      "polarity": "no",
+      "noun": "chair",
+      "askedNoun": "door",
+      "emoji": "🪑",
+      "questionText": "Is this a door?",
+      "questionHi": "क्या यह एक दरवाज़ा है?",
+      "questionAudioKey": "is-this-a-door.mp3",
+      "expected": "No, this is not a door.",
+      "accept": [
+        "No, this is not a door.",
+        "No, it is not.",
+        "No, it is not a door.",
+        "No, it is not. It is a chair.",
+        "No, it is not. This is a chair.",
+        "No, this is not a door. This is a chair."
+      ],
+      "meaningMatchRules": [
+        {
+          "patterns": ["No, this is a chair.", "No, it is a chair."],
+          "feedbackCode": "missing_not",
+          "messageEn": "Your meaning is right. Now use not.",
+          "messageHi": "आपका मतलब सही है। अब \"not\" का उपयोग करें।"
+        }
+      ],
+      "hintHi": "नहीं, यह दरवाज़ा नहीं है।",
+      "hintEnTemplate": "No, this is not a ___.",
+      "followUpEn": "This is a chair.",
+      "followUpAudioKey": "this-is-a-chair.mp3",
+      "m1DroppedAExample": "No, this is not door."
+    },
+    {
+      "id": "d1-ans-10",
+      "section": "answer",
+      "polarity": "no",
+      "noun": "door",
+      "askedNoun": "box",
+      "emoji": "🚪",
+      "questionText": "Is this a box?",
+      "questionHi": "क्या यह एक डिब्बा है?",
+      "questionAudioKey": "is-this-a-box.mp3",
+      "expected": "No, this is not a box.",
+      "accept": [
+        "No, this is not a box.",
+        "No, it is not.",
+        "No, it is not a box.",
+        "No, it is not. It is a door.",
+        "No, it is not. This is a door.",
+        "No, this is not a box. This is a door."
+      ],
+      "meaningMatchRules": [
+        {
+          "patterns": ["No, this is a door.", "No, it is a door."],
+          "feedbackCode": "missing_not",
+          "messageEn": "Your meaning is right. Now use not.",
+          "messageHi": "आपका मतलब सही है। अब \"not\" का उपयोग करें।"
+        }
+      ],
+      "hintHi": "नहीं, यह डिब्बा नहीं है।",
+      "hintEnTemplate": "No, this is not a ___.",
+      "followUpEn": "This is a door.",
+      "followUpAudioKey": "this-is-a-door.mp3",
+      "m1DroppedAExample": "No, this is not box."
+    }
+  ]
+}
