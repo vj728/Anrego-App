@@ -1,14 +1,23 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const LOGO_SOURCE = require('../../assets/images/logo.png');
+const LOGO_SOURCE = require('../../assets/images/logo.webp');
+const PERSONS_SOURCE = require('../../assets/images/wel-screen-persons-2.webp');
 
 export default function WelcomeScreen() {
   const router = useRouter();
 
   return (
     <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
+      {/* Preload the next screen's illustration into memory while user reads Welcome */}
+      <Image
+        source={PERSONS_SOURCE}
+        cachePolicy="memory-disk"
+        priority="high"
+        style={{ width: 1, height: 1, position: 'absolute', opacity: 0 }}
+      />
       <View className="flex-1 items-center px-9">
         {/* Top airy whitespace matching welcome-screen.png (~21.5% to kite top) */}
         <View style={{ flex: 1.35 }} />
@@ -17,7 +26,9 @@ export default function WelcomeScreen() {
         <Image
           source={LOGO_SOURCE}
           accessibilityLabel="Angrezzo kite mascot"
-          resizeMode="contain"
+          contentFit="contain"
+          cachePolicy="memory-disk"
+          priority="high"
           style={{
             width: 196,
             height: 196,

@@ -1,9 +1,10 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const LOGO_SOURCE = require('../../assets/images/logo.png');
-const PERSONS_SOURCE = require('../../assets/images/wel-screen-persons-2.png');
+const LOGO_SOURCE = require('../../assets/images/logo.webp');
+const PERSONS_SOURCE = require('../../assets/images/wel-screen-persons-2.webp');
 
 function GreenCheck() {
   return (
@@ -45,7 +46,9 @@ export default function WelcomeIntroScreen() {
           <Image
             source={LOGO_SOURCE}
             accessibilityLabel="Angrezzo kite mascot"
-            resizeMode="contain"
+            contentFit="contain"
+            cachePolicy="memory-disk"
+            priority="high"
             style={{
               width: 78,
               height: 78,
@@ -81,11 +84,14 @@ export default function WelcomeIntroScreen() {
             <Image
               source={PERSONS_SOURCE}
               accessibilityLabel="Two learners practicing English: This is a dog! Yes, very good!"
-              resizeMode="contain"
-              className="rounded-2xl"
+              contentFit="contain"
+              cachePolicy="memory-disk"
+              priority="high"
+              transition={0}
               style={{
                 width: '100%',
-                aspectRatio: 1248 / 832,
+                aspectRatio: 900 / 600,
+                borderRadius: 16,
               }}
             />
           </View>
@@ -149,9 +155,11 @@ export default function WelcomeIntroScreen() {
               elevation: 8,
             })}
           >
-            <Text className="text-center text-surface" style={{ fontSize: 18, lineHeight: 26 }}>
-              <Text className="font-body-semibold">Start Day 1 </Text>
-              <Text className="font-hindi-semibold">(बिना लॉगिन)</Text>
+            <Text
+              className="font-body-semibold text-surface"
+              style={{ fontSize: 18, lineHeight: 22 }}
+            >
+              Start Day 1
             </Text>
           </Pressable>
         </View>
