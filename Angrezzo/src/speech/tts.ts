@@ -1,12 +1,31 @@
-import {
-  type AudioPlayer,
-  type AudioStatus,
-  createAudioPlayer,
-  setAudioModeAsync,
-} from 'expo-audio';
+import type { AudioPlayer, AudioStatus } from 'expo-audio';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 import * as Speech from 'expo-speech';
+import { Platform } from 'react-native';
 
 import type { SupportedLocale } from '../types/pack';
+
+type ExpoAudioModule = typeof import('expo-audio');
+
+let cachedExpoAudio: ExpoAudioModule | null | undefined;
+
+function getExpoAudio(): ExpoAudioModule | null {
+  if (cachedExpoAudio !== undefined) {
+    return cachedExpoAudio;
+  }
+  try {
+    if (Platform.OS !== 'web' && !requireOptionalNativeModule('ExpoAudio')) {
+      cachedExpoAudio = null;
+      return null;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    cachedExpoAudio = require('expo-audio') as ExpoAudioModule;
+    return cachedExpoAudio;
+  } catch {
+    cachedExpoAudio = null;
+    return null;
+  }
+}
 
 export type SpeechLocale = SupportedLocale | 'hi-IN';
 
@@ -41,16 +60,18 @@ let activePlayer: AudioPlayer | null = null;
 let activeSubscription: { remove: () => void } | null = null;
 let audioModeConfigured = false;
 
-function ensureAudioMode(): void {
+function ensureAudioMode(expoAudio: ExpoAudioModule): void {
   if (audioModeConfigured) return;
   audioModeConfigured = true;
   try {
-    void setAudioModeAsync({
-      playsInSilentMode: true,
-      shouldPlayInBackground: false,
-    }).catch(() => {
-      // Non-fatal on environments without native audio mode support.
-    });
+    void expoAudio
+      .setAudioModeAsync({
+        playsInSilentMode: true,
+        shouldPlayInBackground: false,
+      })
+      .catch(() => {
+        // Non-fatal on environments without native audio mode support.
+      });
   } catch {
     // Ignore if unavailable before native rebuild.
   }
@@ -117,11 +138,16 @@ function tryPlayRecordedClip(
     return false;
   }
 
-  ensureAudioMode();
+  const expoAudio = getExpoAudio();
+  if (!expoAudio) {
+    return false;
+  }
+
+  ensureAudioMode(expoAudio);
   releaseActivePlayer(false);
 
   try {
-    const player = createAudioPlayer(source);
+    const player = expoAudio.createAudioPlayer(source);
     activePlayer = player;
 
     if (slow) {
