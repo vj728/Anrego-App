@@ -36,6 +36,14 @@
         }
       ],
       [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-speech-recognition",
         {
           "microphonePermission": "Allow Angrezzo to use the microphone to check your English speaking.",

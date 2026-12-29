@@ -1,3 +1,9 @@
+import {
+  type AudioPlayer,
+  type AudioStatus,
+  createAudioPlayer,
+  setAudioModeAsync,
+} from 'expo-audio';
 import * as Speech from 'expo-speech';
 
 import type { SupportedLocale } from '../types/pack';
@@ -5,7 +11,7 @@ import type { SupportedLocale } from '../types/pack';
 export type SpeechLocale = SupportedLocale | 'hi-IN';
 
 export interface SpeechClip {
-  /** Optional clip ID to look up a recorded audio file in RECORDED_CLIPS before falling back to TTS. */
+  /** Clip ID used to look up a bundled MP3 recording before falling back to device TTS. */
   id?: string;
   text: string;
   locale: SpeechLocale;
@@ -13,15 +19,42 @@ export interface SpeechClip {
 }
 
 /**
- * Registry for bundled recorded audio clips (e.g. `require('../../assets/audio/day-01-s1.mp3')`).
- * Leave empty until recorded clips are added; playback automatically falls back to device TTS.
+ * Bundled voice clips generated for smooth, natural Hindi + English playback offline.
+ * Missing clip IDs automatically fall back to device TTS (`hi-IN` / `en-IN`).
  */
-const RECORDED_CLIPS: Record<string, number> = {};
+const RECORDED_CLIPS: Record<string, number> = {
+  'day-01-s1-why': require('../../assets/audio/day-01/day-01-s1-why.mp3'),
+  'day-01-s2-when': require('../../assets/audio/day-01/day-01-s2-when.mp3'),
+  'day-01-ex-book': require('../../assets/audio/day-01/day-01-ex-book.mp3'),
+  'day-01-ex-pen': require('../../assets/audio/day-01/day-01-ex-pen.mp3'),
+  'day-01-ex-cup': require('../../assets/audio/day-01/day-01-ex-cup.mp3'),
+  'day-01-form-pos': require('../../assets/audio/day-01/day-01-form-pos.mp3'),
+  'day-01-form-neg': require('../../assets/audio/day-01/day-01-form-neg.mp3'),
+  'day-01-form-q': require('../../assets/audio/day-01/day-01-form-q.mp3'),
+};
 
-const SEQUENCE_GAP_MS = 180;
+const SEQUENCE_GAP_MS = 200;
 
 let activeSessionId = 0;
 let sequencePauseTimer: ReturnType<typeof setTimeout> | null = null;
+let activePlayer: AudioPlayer | null = null;
+let activeSubscription: { remove: () => void } | null = null;
+let audioModeConfigured = false;
+
+function ensureAudioMode(): void {
+  if (audioModeConfigured) return;
+  audioModeConfigured = true;
+  try {
+    void setAudioModeAsync({
+      playsInSilentMode: true,
+      shouldPlayInBackground: false,
+    }).catch(() => {
+      // Non-fatal on environments without native audio mode support.
+    });
+  } catch {
+    // Ignore if unavailable before native rebuild.
+  }
+}
 
 function clearSequenceTimer(): void {
   if (sequencePauseTimer !== null) {
@@ -30,16 +63,98 @@ function clearSequenceTimer(): void {
   }
 }
 
-function tryPlayRecordedClip(_clipId?: string): boolean {
-  if (!_clipId || !RECORDED_CLIPS[_clipId]) {
+function releaseActivePlayer(deferRelease = false): void {
+  const sub = activeSubscription;
+  const player = activePlayer;
+  activeSubscription = null;
+  activePlayer = null;
+
+  if (sub) {
+    try {
+      sub.remove();
+    } catch {
+      // Ignore listener removal errors.
+    }
+  }
+
+  if (player) {
+    try {
+      player.pause();
+    } catch {
+      // Ignore pause errors on disposed players.
+    }
+    const doRelease = () => {
+      try {
+        player.release();
+      } catch {
+        // Ignore release errors on already-released players.
+      }
+    };
+    if (deferRelease) {
+      setTimeout(doRelease, 0);
+    } else {
+      doRelease();
+    }
+  }
+}
+
+function stopNativeSpeech(): void {
+  try {
+    Speech.stop();
+  } catch {
+    // Ignore stop errors.
+  }
+}
+
+function tryPlayRecordedClip(
+  clipId: string | undefined,
+  sessionId: number,
+  slow: boolean,
+  onDone: () => void
+): boolean {
+  const source = clipId ? RECORDED_CLIPS[clipId] : undefined;
+  if (!source) {
     return false;
   }
-  // Recorded clip playback hook: wire expo-audio here once recorded MP3 assets are added.
-  return false;
+
+  ensureAudioMode();
+  releaseActivePlayer(false);
+
+  try {
+    const player = createAudioPlayer(source);
+    activePlayer = player;
+
+    if (slow) {
+      try {
+        player.shouldCorrectPitch = true;
+        player.setPlaybackRate(0.75);
+      } catch {
+        // Ignore if playback rate adjustment is unsupported on this runtime.
+      }
+    }
+
+    let finished = false;
+    activeSubscription = player.addListener('playbackStatusUpdate', (status: AudioStatus) => {
+      if (sessionId !== activeSessionId || finished) return;
+      if (status.didJustFinish) {
+        finished = true;
+        // Defer native player release outside its own callback stack.
+        releaseActivePlayer(true);
+        onDone();
+      }
+    });
+
+    player.play();
+    return true;
+  } catch {
+    // Fall back cleanly to device TTS if expo-audio isn't rebuilt into the dev client yet.
+    releaseActivePlayer(false);
+    return false;
+  }
 }
 
 /**
- * Plays spoken text via recorded clip (when available) or device TTS (`hi-IN` for Hindi, `en-IN` for English).
+ * Plays spoken text via bundled recorded MP3 clip (when available) or device TTS (`hi-IN` / `en-IN`).
  * Supports slow playback (rate 0.75) for beginners.
  * Uses a session token so stale callbacks from interrupted speech never clear a newer playing state.
  */
@@ -53,10 +168,8 @@ export function speakText(
   clearSequenceTimer();
   const sessionId = ++activeSessionId;
 
-  if (!text) {
-    onFinished?.();
-    return;
-  }
+  releaseActivePlayer(false);
+  stopNativeSpeech();
 
   const finishIfCurrent = () => {
     if (sessionId === activeSessionId) {
@@ -64,13 +177,12 @@ export function speakText(
     }
   };
 
-  try {
-    Speech.stop();
-  } catch {
-    // Ignore stop errors before starting new speech.
+  if (tryPlayRecordedClip(clipId, sessionId, slow, finishIfCurrent)) {
+    return;
   }
 
-  if (tryPlayRecordedClip(clipId)) {
+  if (!text) {
+    finishIfCurrent();
     return;
   }
 
@@ -85,7 +197,6 @@ export function speakText(
     });
   } catch {
     finishIfCurrent();
-    // Non-fatal on devices without TTS engine installed.
   }
 }
 
@@ -103,11 +214,8 @@ export function speakSequence(
   clearSequenceTimer();
   const sessionId = ++activeSessionId;
 
-  try {
-    Speech.stop();
-  } catch {
-    // Ignore stop errors before starting sequence.
-  }
+  releaseActivePlayer(false);
+  stopNativeSpeech();
 
   if (clips.length === 0) {
     callbacks.onComplete?.();
@@ -141,7 +249,7 @@ export function speakSequence(
       callbacks.onComplete?.();
     };
 
-    if (tryPlayRecordedClip(clip.id)) {
+    if (tryPlayRecordedClip(clip.id, sessionId, Boolean(clip.slow), advanceOrFinish)) {
       return;
     }
 
@@ -165,9 +273,6 @@ export function speakSequence(
 export function stopSpeaking(): void {
   activeSessionId += 1;
   clearSequenceTimer();
-  try {
-    Speech.stop();
-  } catch {
-    // Ignore stop errors.
-  }
+  releaseActivePlayer(false);
+  stopNativeSpeech();
 }
