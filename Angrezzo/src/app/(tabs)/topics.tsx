@@ -318,7 +318,7 @@ export default function TopicsScreen() {
                   <View style={{ flex: 1, marginLeft: 12, marginBottom: isLast ? 0 : 14 }}>
                     {isActive ? (
                       <TouchableOpacity
-                        onPress={() => router.push('/mic-test')}
+                        onPress={() => router.push('/lesson/day-01-this-is/understand')}
                         activeOpacity={0.9}
                         accessibilityRole="button"
                         accessibilityLabel={`Day ${topic.day}: ${topic.title}. Active, Start`}

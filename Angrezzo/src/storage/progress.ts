@@ -118,3 +118,16 @@ export async function recordQuestionResult(
   await saveProgress(next);
   return next;
 }
+
+export async function markSectionCompleted(sectionKey: string): Promise<ProgressState> {
+  const current = await loadProgress();
+  const completed = new Set(current.completedSections);
+  completed.add(sectionKey);
+  const next: ProgressState = {
+    ...current,
+    completedSections: [...completed],
+  };
+  await saveProgress(next);
+  return next;
+}
+
