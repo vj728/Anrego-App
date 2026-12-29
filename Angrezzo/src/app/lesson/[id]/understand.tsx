@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type NativeScrollEvent,
@@ -11,11 +11,16 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Polygon } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
-import { speakText, stopSpeaking } from '../../../speech/tts';
-import { loadProgress, markSectionCompleted } from '../../../storage/progress';
-import type { SupportedLocale } from '../../../types/pack';
+import { ListenButton, PlayCircleIndicator } from '../../../components/audio-controls';
+import {
+  type SpeechClip,
+  speakSequence,
+  speakText,
+  stopSpeaking,
+} from '../../../speech/tts';
+import { markSectionCompleted } from '../../../storage/progress';
 
 const BOY_READING = require('../../../../assets/images/lesson/boy-reading.webp');
 const CAT_NEAR = require('../../../../assets/images/lesson/cat-near.webp');
@@ -25,18 +30,58 @@ const HAND_PEN = require('../../../../assets/images/lesson/hand-pen.webp');
 const HAND_CUP = require('../../../../assets/images/lesson/hand-cup.webp');
 
 const TOTAL_PAGES = 4;
+const AUTO_PLAY_DELAY_MS = 500;
+
+const SCREEN_1_AUDIO: SpeechClip = {
+  id: 'day-01-s1-why',
+  text: 'पास की चीज़ के बारे में बताना है? This बोलिए।',
+  locale: 'hi-IN',
+};
+
+const SCREEN_2_AUDIO: SpeechClip = {
+  id: 'day-01-s2-when',
+  text: 'This मतलब एक चीज़, आपके पास।',
+  locale: 'hi-IN',
+};
 
 const EXAMPLE_CARDS = [
-  { key: 'ex-book', image: HAND_BOOK, text: 'This is a book.' },
-  { key: 'ex-pen', image: HAND_PEN, text: 'This is a pen.' },
-  { key: 'ex-cup', image: HAND_CUP, text: 'This is a cup.' },
+  { key: 'ex-book', clipId: 'day-01-ex-book', image: HAND_BOOK, text: 'This is a book.' },
+  { key: 'ex-pen', clipId: 'day-01-ex-pen', image: HAND_PEN, text: 'This is a pen.' },
+  { key: 'ex-cup', clipId: 'day-01-ex-cup', image: HAND_CUP, text: 'This is a cup.' },
 ] as const;
 
 const THREE_FORM_CARDS = [
-  { key: 'form-pos', labelHi: 'हाँ वाला वाक्य:', text: 'This is a dog.' },
-  { key: 'form-neg', labelHi: 'ना वाला वाक्य:', text: 'This is not a cat.' },
-  { key: 'form-q', labelHi: 'सवाल:', text: 'Is this a dog?' },
+  {
+    key: 'form-pos',
+    clipId: 'day-01-form-pos',
+    labelHi: 'हाँ वाला वाक्य:',
+    text: 'This is a dog.',
+  },
+  {
+    key: 'form-neg',
+    clipId: 'day-01-form-neg',
+    labelHi: 'ना वाला वाक्य:',
+    text: 'This is not a cat.',
+  },
+  {
+    key: 'form-q',
+    clipId: 'day-01-form-q',
+    labelHi: 'सवाल:',
+    text: 'Is this a dog?',
+  },
 ] as const;
+
+/**
+ * Single audio state guarantees two rows or buttons can never animate at once.
+ */
+type ActiveAudio =
+  | { source: 'screen1' }
+  | { source: 'screen2' }
+  | { source: 'screen3-all'; activeRowKey: string }
+  | { source: 'screen3-row'; activeRowKey: string }
+  | { source: 'screen4-all'; activeRowKey: string }
+  | { source: 'screen4-row'; activeRowKey: string }
+  | null;
 
 function BackArrowIcon() {
   return (
@@ -66,81 +111,6 @@ function NextArrowIcon() {
   );
 }
 
-function SpeakerIcon({ color = '#FFFFFF' }: { color?: string }) {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M11 5L6 9H3C2.45 9 2 9.45 2 10V14C2 14.55 2.45 15 3 15H6L11 19V5Z"
-        fill={color}
-      />
-      <Path
-        d="M15.5 8.5C16.6 9.6 17.2 10.8 17.2 12C17.2 13.2 16.6 14.4 15.5 15.5"
-        stroke={color}
-        strokeWidth={2}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M18.6 5.8C20.5 7.7 21.5 9.8 21.5 12C21.5 14.2 20.5 16.3 18.6 18.2"
-        stroke={color}
-        strokeWidth={2}
-        strokeLinecap="round"
-      />
-    </Svg>
-  );
-}
-
-function PlayCircleIcon({ active }: { active: boolean }) {
-  return (
-    <Svg width={36} height={36} viewBox="0 0 36 36" fill="none">
-      <Circle cx={18} cy={18} r={18} fill={active ? '#3730A3' : '#4F46E5'} />
-      <Polygon points="14.5,11.8 24.5,18 14.5,24.2" fill="#FFFFFF" />
-    </Svg>
-  );
-}
-
-function ListenButton({
-  active,
-  onPress,
-  label = 'Listen',
-}: {
-  active: boolean;
-  onPress: () => void;
-  label?: string;
-}) {
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      activeOpacity={0.86}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={{
-        alignSelf: 'flex-start',
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 7,
-        height: 38,
-        paddingHorizontal: 14,
-        borderRadius: 10,
-        backgroundColor: active ? '#3730A3' : '#4F46E5',
-      }}
-    >
-      <SpeakerIcon />
-      <Text
-        style={{
-          fontFamily: 'Inter_600SemiBold',
-          fontSize: 14.5,
-          lineHeight: 18,
-          color: '#FFFFFF',
-          includeFontPadding: false,
-          textAlignVertical: 'center',
-        }}
-      >
-        {label}
-      </Text>
-    </TouchableOpacity>
-  );
-}
-
 export default function UnderstandScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -148,67 +118,278 @@ export default function UnderstandScreen() {
   const windowDims = useWindowDimensions();
 
   const pagerRef = useRef<ScrollView>(null);
+  const autoPlayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoPlayedPagesRef = useRef<Set<number>>(new Set());
+  const programmaticTargetRef = useRef<number | null>(null);
+  const isFocusedRef = useRef(true);
+
   const [pageWidth, setPageWidth] = useState(windowDims.width);
   const [activePage, setActivePage] = useState(0);
-  const [locale, setLocale] = useState<SupportedLocale>('en-IN');
-  const [speakingKey, setSpeakingKey] = useState<string | null>(null);
+  const [activeAudio, setActiveAudio] = useState<ActiveAudio>(null);
 
-  useEffect(() => {
-    let mounted = true;
-    void loadProgress().then((progress) => {
-      if (mounted && progress.preferredLocale) {
-        setLocale(progress.preferredLocale);
-      }
-    });
-    return () => {
-      mounted = false;
-      stopSpeaking();
-    };
+  const clearAutoPlayTimer = useCallback(() => {
+    if (autoPlayTimerRef.current !== null) {
+      clearTimeout(autoPlayTimerRef.current);
+      autoPlayTimerRef.current = null;
+    }
   }, []);
 
-  const playClip = useCallback(
-    (key: string, text: string) => {
-      if (speakingKey === key) {
-        stopSpeaking();
-        setSpeakingKey(null);
+  const stopAllAudio = useCallback(() => {
+    clearAutoPlayTimer();
+    stopSpeaking();
+    setActiveAudio(null);
+  }, [clearAutoPlayTimer]);
+
+  const playScreen1 = useCallback(() => {
+    clearAutoPlayTimer();
+    autoPlayedPagesRef.current.add(0);
+    setActiveAudio({ source: 'screen1' });
+    speakText(
+      SCREEN_1_AUDIO.text,
+      SCREEN_1_AUDIO.locale,
+      false,
+      () => {
+        setActiveAudio((prev) => (prev?.source === 'screen1' ? null : prev));
+      },
+      SCREEN_1_AUDIO.id
+    );
+  }, [clearAutoPlayTimer]);
+
+  const playScreen2 = useCallback(() => {
+    clearAutoPlayTimer();
+    autoPlayedPagesRef.current.add(1);
+    setActiveAudio({ source: 'screen2' });
+    speakText(
+      SCREEN_2_AUDIO.text,
+      SCREEN_2_AUDIO.locale,
+      false,
+      () => {
+        setActiveAudio((prev) => (prev?.source === 'screen2' ? null : prev));
+      },
+      SCREEN_2_AUDIO.id
+    );
+  }, [clearAutoPlayTimer]);
+
+  const playScreen3Sequence = useCallback(() => {
+    clearAutoPlayTimer();
+    autoPlayedPagesRef.current.add(2);
+    const clips: SpeechClip[] = EXAMPLE_CARDS.map((card) => ({
+      id: card.clipId,
+      text: card.text,
+      locale: 'en-IN',
+    }));
+    speakSequence(clips, {
+      onItemStart: (index) => {
+        const row = EXAMPLE_CARDS[index];
+        if (!row) return;
+        setActiveAudio({ source: 'screen3-all', activeRowKey: row.key });
+      },
+      onComplete: () => {
+        setActiveAudio((prev) => (prev?.source === 'screen3-all' ? null : prev));
+      },
+    });
+  }, [clearAutoPlayTimer]);
+
+  const playScreen4Sequence = useCallback(() => {
+    clearAutoPlayTimer();
+    autoPlayedPagesRef.current.add(3);
+    const clips: SpeechClip[] = THREE_FORM_CARDS.map((card) => ({
+      id: card.clipId,
+      text: card.text,
+      locale: 'en-IN',
+    }));
+    speakSequence(clips, {
+      onItemStart: (index) => {
+        const row = THREE_FORM_CARDS[index];
+        if (!row) return;
+        setActiveAudio({ source: 'screen4-all', activeRowKey: row.key });
+      },
+      onComplete: () => {
+        setActiveAudio((prev) => (prev?.source === 'screen4-all' ? null : prev));
+      },
+    });
+  }, [clearAutoPlayTimer]);
+
+  // Stop audio immediately whenever the user leaves this screen (back or pushing Step 2/mic-test).
+  useFocusEffect(
+    useCallback(() => {
+      isFocusedRef.current = true;
+      return () => {
+        isFocusedRef.current = false;
+        stopAllAudio();
+      };
+    }, [stopAllAudio])
+  );
+
+  // Auto-play each screen's audio ~0.5s after it appears, only once per screen visit.
+  useEffect(() => {
+    clearAutoPlayTimer();
+    if (autoPlayedPagesRef.current.has(activePage)) {
+      return;
+    }
+
+    autoPlayTimerRef.current = setTimeout(() => {
+      autoPlayTimerRef.current = null;
+      if (!isFocusedRef.current) return;
+      if (autoPlayedPagesRef.current.has(activePage)) return;
+
+      if (activePage === 0) {
+        playScreen1();
+      } else if (activePage === 1) {
+        playScreen2();
+      } else if (activePage === 2) {
+        playScreen3Sequence();
+      } else if (activePage === 3) {
+        playScreen4Sequence();
+      }
+    }, AUTO_PLAY_DELAY_MS);
+
+    return () => {
+      clearAutoPlayTimer();
+    };
+  }, [
+    activePage,
+    clearAutoPlayTimer,
+    playScreen1,
+    playScreen2,
+    playScreen3Sequence,
+    playScreen4Sequence,
+  ]);
+
+  // Safety cleanup on unmount.
+  useEffect(() => {
+    return () => {
+      clearAutoPlayTimer();
+      stopSpeaking();
+    };
+  }, [clearAutoPlayTimer]);
+
+  const handleToggleScreen1 = useCallback(() => {
+    if (activeAudio?.source === 'screen1') {
+      stopAllAudio();
+      return;
+    }
+    playScreen1();
+  }, [activeAudio, playScreen1, stopAllAudio]);
+
+  const handleToggleScreen2 = useCallback(() => {
+    if (activeAudio?.source === 'screen2') {
+      stopAllAudio();
+      return;
+    }
+    playScreen2();
+  }, [activeAudio, playScreen2, stopAllAudio]);
+
+  const handleToggleScreen3All = useCallback(() => {
+    if (activeAudio?.source === 'screen3-all') {
+      stopAllAudio();
+      return;
+    }
+    playScreen3Sequence();
+  }, [activeAudio, playScreen3Sequence, stopAllAudio]);
+
+  const handleToggleExampleRow = useCallback(
+    (card: (typeof EXAMPLE_CARDS)[number]) => {
+      const isThisRowPlaying =
+        (activeAudio?.source === 'screen3-row' || activeAudio?.source === 'screen3-all') &&
+        activeAudio.activeRowKey === card.key;
+      if (isThisRowPlaying) {
+        stopAllAudio();
         return;
       }
-      setSpeakingKey(key);
-      speakText(text, locale, false, () => {
-        setSpeakingKey((prev) => (prev === key ? null : prev));
-      });
+      clearAutoPlayTimer();
+      autoPlayedPagesRef.current.add(2);
+      setActiveAudio({ source: 'screen3-row', activeRowKey: card.key });
+      speakText(
+        card.text,
+        'en-IN',
+        false,
+        () => {
+          setActiveAudio((prev) =>
+            prev?.source === 'screen3-row' && prev.activeRowKey === card.key ? null : prev
+          );
+        },
+        card.clipId
+      );
     },
-    [locale, speakingKey]
+    [activeAudio, clearAutoPlayTimer, stopAllAudio]
+  );
+
+  const handleToggleFormRow = useCallback(
+    (card: (typeof THREE_FORM_CARDS)[number]) => {
+      const isThisRowPlaying =
+        (activeAudio?.source === 'screen4-row' || activeAudio?.source === 'screen4-all') &&
+        activeAudio.activeRowKey === card.key;
+      if (isThisRowPlaying) {
+        stopAllAudio();
+        return;
+      }
+      clearAutoPlayTimer();
+      autoPlayedPagesRef.current.add(3);
+      setActiveAudio({ source: 'screen4-row', activeRowKey: card.key });
+      speakText(
+        card.text,
+        'en-IN',
+        false,
+        () => {
+          setActiveAudio((prev) =>
+            prev?.source === 'screen4-row' && prev.activeRowKey === card.key ? null : prev
+          );
+        },
+        card.clipId
+      );
+    },
+    [activeAudio, clearAutoPlayTimer, stopAllAudio]
   );
 
   const goToPage = useCallback(
     (index: number) => {
       const clamped = Math.max(0, Math.min(TOTAL_PAGES - 1, index));
-      stopSpeaking();
-      setSpeakingKey(null);
+      if (clamped === activePage) return;
+      stopAllAudio();
+      programmaticTargetRef.current = clamped;
       setActivePage(clamped);
       pagerRef.current?.scrollTo({ x: clamped * pageWidth, animated: true });
     },
-    [pageWidth]
+    [activePage, pageWidth, stopAllAudio]
   );
+
+  const handleScrollBeginDrag = useCallback(() => {
+    programmaticTargetRef.current = null;
+  }, []);
 
   const handleScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       if (pageWidth <= 0) return;
       const offsetX = e.nativeEvent.contentOffset.x;
+
+      if (programmaticTargetRef.current !== null) {
+        const targetOffset = programmaticTargetRef.current * pageWidth;
+        if (Math.abs(offsetX - targetOffset) < 2) {
+          programmaticTargetRef.current = null;
+        }
+        return;
+      }
+
       const nextIndex = Math.round(offsetX / pageWidth);
       if (nextIndex !== activePage && nextIndex >= 0 && nextIndex < TOTAL_PAGES) {
-        stopSpeaking();
-        setSpeakingKey(null);
+        stopAllAudio();
         setActivePage(nextIndex);
       }
     },
-    [activePage, pageWidth]
+    [activePage, pageWidth, stopAllAudio]
+  );
+
+  const handleMomentumScrollEnd = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      programmaticTargetRef.current = null;
+      handleScroll(e);
+    },
+    [handleScroll]
   );
 
   const handlePrimaryPress = async () => {
-    stopSpeaking();
-    setSpeakingKey(null);
+    stopAllAudio();
     if (activePage < TOTAL_PAGES - 1) {
       goToPage(activePage + 1);
       return;
@@ -218,8 +399,7 @@ export default function UnderstandScreen() {
   };
 
   const handleBack = () => {
-    stopSpeaking();
-    setSpeakingKey(null);
+    stopAllAudio();
     router.back();
   };
 
@@ -291,8 +471,9 @@ export default function UnderstandScreen() {
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={16}
+          onScrollBeginDrag={handleScrollBeginDrag}
           onScroll={handleScroll}
-          onMomentumScrollEnd={handleScroll}
+          onMomentumScrollEnd={handleMomentumScrollEnd}
           style={{ flex: 1 }}
         >
           {/* Screen 1: Why */}
@@ -355,10 +536,8 @@ export default function UnderstandScreen() {
                 पास की चीज़ के बारे में बताना है? this बोलिए।
               </Text>
               <ListenButton
-                active={speakingKey === 's1'}
-                onPress={() =>
-                  playClip('s1', 'Want to talk about a thing near you? Say this.')
-                }
+                active={activeAudio?.source === 'screen1'}
+                onPress={handleToggleScreen1}
               />
             </View>
           </View>
@@ -423,8 +602,8 @@ export default function UnderstandScreen() {
                 This = एक चीज़, आपके पास।
               </Text>
               <ListenButton
-                active={speakingKey === 's2'}
-                onPress={() => playClip('s2', 'This means one thing, near you.')}
+                active={activeAudio?.source === 'screen2'}
+                onPress={handleToggleScreen2}
               />
             </View>
           </View>
@@ -440,29 +619,33 @@ export default function UnderstandScreen() {
           >
             <View style={{ gap: 14 }}>
               {EXAMPLE_CARDS.map((card) => {
-                const isSpeaking = speakingKey === card.key;
+                const isSpeaking =
+                  (activeAudio?.source === 'screen3-all' ||
+                    activeAudio?.source === 'screen3-row') &&
+                  activeAudio.activeRowKey === card.key;
                 return (
                   <TouchableOpacity
                     key={card.key}
-                    onPress={() => playClip(card.key, card.text)}
+                    onPress={() => handleToggleExampleRow(card)}
                     activeOpacity={0.9}
                     accessibilityRole="button"
                     accessibilityLabel={`Listen: ${card.text}`}
+                    accessibilityState={{ selected: isSpeaking }}
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
                       gap: 16,
                       borderRadius: 16,
-                      backgroundColor: isSpeaking ? '#F4F3FE' : '#FFFFFF',
-                      borderWidth: isSpeaking ? 1.5 : 1,
+                      backgroundColor: isSpeaking ? '#EEF2FF' : '#FFFFFF',
+                      borderWidth: 1.5,
                       borderColor: isSpeaking ? '#4F46E5' : '#E5E7EB',
                       paddingHorizontal: 16,
                       paddingVertical: 14,
-                      shadowColor: '#181A1F',
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: 0.04,
+                      shadowColor: isSpeaking ? '#4F46E5' : '#181A1F',
+                      shadowOffset: { width: 0, height: isSpeaking ? 4 : 2 },
+                      shadowOpacity: isSpeaking ? 0.12 : 0.04,
                       shadowRadius: 8,
-                      elevation: 2,
+                      elevation: isSpeaking ? 3 : 2,
                     }}
                   >
                     <Image
@@ -479,7 +662,7 @@ export default function UnderstandScreen() {
                         fontFamily: 'Outfit_700Bold',
                         fontSize: 21,
                         lineHeight: 27,
-                        color: '#181A1F',
+                        color: isSpeaking ? '#312E81' : '#181A1F',
                       }}
                     >
                       {card.text}
@@ -490,14 +673,11 @@ export default function UnderstandScreen() {
             </View>
 
             <View style={{ alignItems: 'center', marginTop: 22 }}>
-              <View style={{ alignSelf: 'center' }}>
-                <ListenButton
-                  active={speakingKey === 's3-all'}
-                  onPress={() =>
-                    playClip('s3-all', 'This is a book. This is a pen. This is a cup.')
-                  }
-                />
-              </View>
+              <ListenButton
+                centered
+                active={activeAudio?.source === 'screen3-all'}
+                onPress={handleToggleScreen3All}
+              />
             </View>
           </View>
 
@@ -524,38 +704,43 @@ export default function UnderstandScreen() {
 
             <View style={{ gap: 12 }}>
               {THREE_FORM_CARDS.map((card) => {
-                const isSpeaking = speakingKey === card.key;
+                const isSpeaking =
+                  (activeAudio?.source === 'screen4-all' ||
+                    activeAudio?.source === 'screen4-row') &&
+                  activeAudio.activeRowKey === card.key;
                 return (
                   <TouchableOpacity
                     key={card.key}
-                    onPress={() => playClip(card.key, card.text)}
+                    onPress={() => handleToggleFormRow(card)}
                     activeOpacity={0.9}
                     accessibilityRole="button"
-                    accessibilityLabel={`${card.labelHi} ${card.text}. Tap to listen`}
+                    accessibilityLabel={`${card.labelHi} ${card.text}. Tap to ${isSpeaking ? 'stop' : 'play'}`}
+                    accessibilityState={{ selected: isSpeaking }}
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       borderRadius: 14,
-                      backgroundColor: isSpeaking ? '#F4F3FE' : '#FFFFFF',
-                      borderWidth: isSpeaking ? 1.5 : 1,
+                      backgroundColor: isSpeaking ? '#EEF2FF' : '#FFFFFF',
+                      borderWidth: 1.5,
                       borderColor: isSpeaking ? '#4F46E5' : '#E5E7EB',
-                      paddingHorizontal: 16,
-                      paddingVertical: 14,
-                      shadowColor: '#181A1F',
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: 0.04,
+                      paddingLeft: 16,
+                      paddingRight: 9,
+                      paddingVertical: 10,
+                      shadowColor: isSpeaking ? '#4F46E5' : '#181A1F',
+                      shadowOffset: { width: 0, height: isSpeaking ? 4 : 2 },
+                      shadowOpacity: isSpeaking ? 0.12 : 0.04,
                       shadowRadius: 8,
-                      elevation: 1,
+                      elevation: isSpeaking ? 3 : 1,
                     }}
                   >
-                    <View style={{ flex: 1, paddingRight: 12 }}>
+                    <View style={{ flex: 1, paddingRight: 10 }}>
                       <Text
                         style={{
                           fontFamily: 'NotoSansDevanagari_500Medium',
                           fontSize: 13.5,
                           lineHeight: 20,
-                          color: '#5C626E',
+                          color: isSpeaking ? '#4338CA' : '#5C626E',
                         }}
                       >
                         {card.labelHi}
@@ -566,13 +751,13 @@ export default function UnderstandScreen() {
                           fontFamily: 'Outfit_700Bold',
                           fontSize: 18.5,
                           lineHeight: 24,
-                          color: '#181A1F',
+                          color: isSpeaking ? '#312E81' : '#181A1F',
                         }}
                       >
                         {card.text}
                       </Text>
                     </View>
-                    <PlayCircleIcon active={isSpeaking} />
+                    <PlayCircleIndicator active={isSpeaking} size={36} />
                   </TouchableOpacity>
                 );
               })}
