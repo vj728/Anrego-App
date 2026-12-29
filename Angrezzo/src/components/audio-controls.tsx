@@ -397,3 +397,113 @@ export function ListenButton({
     </View>
   );
 }
+
+/**
+ * Compact square speaker button for feedback panels (green Correct / red Wrong),
+ * reusing the same 3 animated sound bars + soft pulsing ring while playing.
+ */
+export function FeedbackSpeakerButton({
+  active,
+  onPress,
+  tone = 'success',
+  accessibilityLabel = 'Play sentence',
+}: {
+  active: boolean;
+  onPress: () => void;
+  tone?: 'success' | 'danger';
+  accessibilityLabel?: string;
+}) {
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!active) {
+      pulse.stopAnimation();
+      pulse.setValue(0);
+      return;
+    }
+
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 900,
+          easing: Easing.out(Easing.ease),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 0,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ])
+    );
+    loop.start();
+
+    return () => {
+      loop.stop();
+      pulse.setValue(0);
+    };
+  }, [active, pulse]);
+
+  const bgColor = tone === 'success' ? (active ? '#6EE7B7' : '#A7F3D0') : active ? '#FCA5A5' : '#FECACA';
+  const iconColor = tone === 'success' ? '#047857' : '#B91C1C';
+  const ringColor = tone === 'success' ? '#10B981' : '#EF4444';
+
+  const ringScale = pulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.32],
+  });
+  const ringOpacity = pulse.interpolate({
+    inputRange: [0, 0.2, 1],
+    outputRange: [0.36, 0.28, 0],
+  });
+
+  return (
+    <View
+      style={{
+        width: 44,
+        height: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {active ? (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            width: 38,
+            height: 38,
+            borderRadius: 10,
+            backgroundColor: ringColor,
+            opacity: ringOpacity,
+            transform: [{ scale: ringScale }],
+          }}
+        />
+      ) : null}
+
+      <TouchableOpacity
+        onPress={onPress}
+        activeOpacity={0.82}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ selected: active }}
+        style={{
+          width: 38,
+          height: 38,
+          borderRadius: 10,
+          backgroundColor: bgColor,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {active ? (
+          <SoundBars color={iconColor} height={14} barWidth={2.5} gap={2.5} />
+        ) : (
+          <SpeakerIcon color={iconColor} size={18} />
+        )}
+      </TouchableOpacity>
+    </View>
+  );
+}
+

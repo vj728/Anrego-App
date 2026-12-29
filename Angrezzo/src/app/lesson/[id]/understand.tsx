@@ -395,7 +395,7 @@ export default function UnderstandScreen() {
       return;
     }
     await markSectionCompleted(`${lessonId}:understand`);
-    router.push('/mic-test');
+    router.push(`/lesson/${lessonId}/arrange` as never);
   };
 
   const handleBack = () => {

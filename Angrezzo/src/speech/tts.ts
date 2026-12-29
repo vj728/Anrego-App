@@ -15,13 +15,21 @@ function getExpoAudio(): ExpoAudioModule | null {
   }
   try {
     if (Platform.OS !== 'web' && !requireOptionalNativeModule('ExpoAudio')) {
+      if (__DEV__) {
+        console.warn(
+          '[audio] Native module ExpoAudio not found in this dev build — falling back to device TTS. Run `npx expo run:android` once to enable MP3 clips.'
+        );
+      }
       cachedExpoAudio = null;
       return null;
     }
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     cachedExpoAudio = require('expo-audio') as ExpoAudioModule;
     return cachedExpoAudio;
-  } catch {
+  } catch (err) {
+    if (__DEV__) {
+      console.warn('[audio] Failed to load expo-audio — falling back to device TTS.', err);
+    }
     cachedExpoAudio = null;
     return null;
   }
@@ -172,7 +180,10 @@ function tryPlayRecordedClip(
 
     player.play();
     return true;
-  } catch {
+  } catch (err) {
+    if (__DEV__) {
+      console.warn(`[audio] Failed to play clip "${clipId}" — falling back to device TTS.`, err);
+    }
     // Fall back cleanly to device TTS if expo-audio isn't rebuilt into the dev client yet.
     releaseActivePlayer(false);
     return false;
