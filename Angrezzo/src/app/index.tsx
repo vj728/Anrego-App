@@ -64,14 +64,20 @@ export default function WelcomeScreen() {
           </Text>
         </View>
 
-        {/* Primary CTA button */}
+        {/* Primary CTA button (no className on Pressable to avoid NativeWind v4 dropping function style) */}
         <Pressable
           onPress={() => router.push('/welcome-2')}
           accessibilityRole="button"
           accessibilityLabel="Get Started"
-          className="mt-9 w-full items-center justify-center rounded-2xl bg-primary"
           style={({ pressed }) => ({
-            minHeight: 54,
+            marginTop: 36,
+            width: '100%',
+            height: 56,
+            borderRadius: 16,
+            backgroundColor: '#4F46E5',
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: 20,
             opacity: pressed ? 0.92 : 1,
             transform: [{ scale: pressed ? 0.985 : 1 }],
             shadowColor: '#4F46E5',
@@ -82,8 +88,14 @@ export default function WelcomeScreen() {
           })}
         >
           <Text
-            className="font-body-semibold text-surface"
-            style={{ fontSize: 18, lineHeight: 22 }}
+            style={{
+              fontFamily: 'Inter_600SemiBold',
+              color: '#FFFFFF',
+              fontSize: 18,
+              lineHeight: 22,
+              includeFontPadding: false,
+              textAlignVertical: 'center',
+            }}
           >
             Get Started
           </Text>

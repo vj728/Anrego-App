@@ -315,9 +315,16 @@ export default function OnboardingGoalScreen() {
           onPress={() => void handleNext()}
           accessibilityRole="button"
           accessibilityLabel="Next"
-          className="w-full flex-row items-center justify-center gap-2 rounded-2xl bg-primary"
           style={({ pressed }) => ({
-            minHeight: 54,
+            width: '100%',
+            height: 56,
+            borderRadius: 16,
+            backgroundColor: '#4F46E5',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            paddingHorizontal: 20,
             opacity: pressed ? 0.92 : 1,
             transform: [{ scale: pressed ? 0.985 : 1 }],
             shadowColor: '#4F46E5',
@@ -328,8 +335,14 @@ export default function OnboardingGoalScreen() {
           })}
         >
           <Text
-            className="font-body-semibold text-surface"
-            style={{ fontSize: 18, lineHeight: 22 }}
+            style={{
+              fontFamily: 'Inter_600SemiBold',
+              color: '#FFFFFF',
+              fontSize: 18,
+              lineHeight: 22,
+              includeFontPadding: false,
+              textAlignVertical: 'center',
+            }}
           >
             Next
           </Text>
