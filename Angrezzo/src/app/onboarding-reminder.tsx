@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
@@ -6,6 +7,8 @@ import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
 import { loadProgress, updateDailyReminder } from '../storage/progress';
 import type { TimePeriod } from '../types/pack';
+
+const CELEBRATION_IMAGE = require('../../assets/images/wel-screen-img-6.webp');
 
 function wrapHour(h: number): number {
   const mod = ((h - 1) % 12 + 12) % 12;
@@ -241,7 +244,7 @@ export default function OnboardingReminderScreen() {
 
   const handleConfirm = async () => {
     await updateDailyReminder({ enabled, hour, minute, period });
-    router.push('/mic-test');
+    router.push('/onboarding-ready');
   };
 
   return (
@@ -501,6 +504,22 @@ export default function OnboardingReminderScreen() {
           </Text>
           <NextArrowIcon />
         </Pressable>
+
+        {/* Preload celebration illustration for instant transition to Step 6 */}
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
+          accessible={false}
+          importantForAccessibility="no"
+        >
+          <Image
+            source={CELEBRATION_IMAGE}
+            style={{ width: 1, height: 1 }}
+            cachePolicy="memory-disk"
+            priority="high"
+            transition={0}
+          />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
