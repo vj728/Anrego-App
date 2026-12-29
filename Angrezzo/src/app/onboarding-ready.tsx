@@ -230,7 +230,7 @@ export default function OnboardingReadyScreen() {
 
         {/* Primary CTA */}
         <TouchableOpacity
-          onPress={() => router.push('/mic-test')}
+          onPress={() => router.replace('/(tabs)/topics')}
           activeOpacity={0.88}
           accessibilityRole="button"
           accessibilityLabel="Start Day 1: This is"
