@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
+import { PanResponder, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
@@ -480,12 +480,14 @@ export default function OnboardingReminderScreen() {
         <View style={{ flex: 1, minHeight: 28 }} />
 
         {/* Primary CTA */}
-        <Pressable
+        <TouchableOpacity
           onPress={() => void handleConfirm()}
+          activeOpacity={0.88}
           accessibilityRole="button"
           accessibilityLabel={enabled ? 'Set Reminder and Start' : 'Continue'}
-          style={({ pressed }) => ({
+          style={{
             width: '100%',
+            alignSelf: 'stretch',
             height: 56,
             borderRadius: 16,
             backgroundColor: '#4F46E5',
@@ -494,14 +496,12 @@ export default function OnboardingReminderScreen() {
             justifyContent: 'center',
             gap: 8,
             paddingHorizontal: 20,
-            opacity: pressed ? 0.92 : 1,
-            transform: [{ scale: pressed ? 0.985 : 1 }],
             shadowColor: '#4F46E5',
             shadowOffset: { width: 0, height: 10 },
             shadowOpacity: 0.28,
             shadowRadius: 18,
             elevation: 8,
-          })}
+          }}
         >
           <Text
             style={{
@@ -516,7 +516,7 @@ export default function OnboardingReminderScreen() {
             {enabled ? 'Set Reminder & Start' : 'Continue'}
           </Text>
           <NextArrowIcon />
-        </Pressable>
+        </TouchableOpacity>
 
         {/* Preload celebration illustration for instant transition to Step 6 */}
         <View

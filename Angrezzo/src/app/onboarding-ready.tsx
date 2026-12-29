@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 
@@ -229,12 +229,14 @@ export default function OnboardingReadyScreen() {
         <View style={{ flex: 1, minHeight: 28 }} />
 
         {/* Primary CTA */}
-        <Pressable
+        <TouchableOpacity
           onPress={() => router.push('/mic-test')}
+          activeOpacity={0.88}
           accessibilityRole="button"
           accessibilityLabel="Start Day 1: This is"
-          style={({ pressed }) => ({
+          style={{
             width: '100%',
+            alignSelf: 'stretch',
             height: 56,
             borderRadius: 16,
             backgroundColor: '#4F46E5',
@@ -243,14 +245,12 @@ export default function OnboardingReadyScreen() {
             justifyContent: 'center',
             gap: 8,
             paddingHorizontal: 20,
-            opacity: pressed ? 0.92 : 1,
-            transform: [{ scale: pressed ? 0.985 : 1 }],
             shadowColor: '#4F46E5',
             shadowOffset: { width: 0, height: 10 },
             shadowOpacity: 0.28,
             shadowRadius: 18,
             elevation: 8,
-          })}
+          }}
         >
           <Text
             style={{
@@ -265,7 +265,7 @@ export default function OnboardingReadyScreen() {
             Start Day 1: &quot;This is&quot;
           </Text>
           <NextArrowIcon />
-        </Pressable>
+        </TouchableOpacity>
 
         {/* Footer caption */}
         <View style={{ alignItems: 'center', marginTop: 16 }}>

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 
@@ -307,13 +307,14 @@ export default function OnboardingLevelScreen() {
           {LEVEL_OPTIONS.map((option) => {
             const isSelected = selectedLevel === option.level;
             return (
-              <Pressable
+              <TouchableOpacity
                 key={option.level}
                 onPress={() => setSelectedLevel(option.level)}
+                activeOpacity={0.92}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: isSelected }}
                 accessibilityLabel={`${option.title}, ${option.hindi}`}
-                style={({ pressed }) => ({
+                style={{
                   flexDirection: 'row',
                   alignItems: 'flex-start',
                   borderRadius: 18,
@@ -322,8 +323,7 @@ export default function OnboardingLevelScreen() {
                   backgroundColor: isSelected ? '#F3F2FE' : '#FFFFFF',
                   borderWidth: isSelected ? 2 : 1.5,
                   borderColor: isSelected ? '#4F46E5' : '#E5E7EB',
-                  opacity: pressed ? 0.96 : 1,
-                })}
+                }}
               >
                 <View style={{ marginRight: 14, marginTop: 2 }}>
                   <LevelIcon level={option.level} isSelected={isSelected} />
@@ -370,7 +370,7 @@ export default function OnboardingLevelScreen() {
                 >
                   {isSelected ? <CheckmarkIcon /> : null}
                 </View>
-              </Pressable>
+              </TouchableOpacity>
             );
           })}
         </View>
@@ -378,12 +378,14 @@ export default function OnboardingLevelScreen() {
         <View style={{ flex: 1, minHeight: 28 }} />
 
         {/* Primary Next CTA */}
-        <Pressable
+        <TouchableOpacity
           onPress={() => void handleNext()}
+          activeOpacity={0.88}
           accessibilityRole="button"
           accessibilityLabel="Next"
-          style={({ pressed }) => ({
+          style={{
             width: '100%',
+            alignSelf: 'stretch',
             height: 56,
             borderRadius: 16,
             backgroundColor: '#4F46E5',
@@ -392,14 +394,12 @@ export default function OnboardingLevelScreen() {
             justifyContent: 'center',
             gap: 8,
             paddingHorizontal: 20,
-            opacity: pressed ? 0.92 : 1,
-            transform: [{ scale: pressed ? 0.985 : 1 }],
             shadowColor: '#4F46E5',
             shadowOffset: { width: 0, height: 10 },
             shadowOpacity: 0.28,
             shadowRadius: 18,
             elevation: 8,
-          })}
+          }}
         >
           <Text
             style={{
@@ -414,7 +414,7 @@ export default function OnboardingLevelScreen() {
             Next
           </Text>
           <NextArrowIcon />
-        </Pressable>
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );

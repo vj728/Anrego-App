@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const LOGO_SOURCE = require('../../assets/images/logo.webp');
@@ -64,28 +64,28 @@ export default function WelcomeScreen() {
           </Text>
         </View>
 
-        {/* Primary CTA button (no className on Pressable to avoid NativeWind v4 dropping function style) */}
-        <Pressable
+        {/* Primary CTA button */}
+        <TouchableOpacity
           onPress={() => router.push('/welcome-2')}
+          activeOpacity={0.88}
           accessibilityRole="button"
           accessibilityLabel="Get Started"
-          style={({ pressed }) => ({
+          style={{
             marginTop: 36,
             width: '100%',
+            alignSelf: 'stretch',
             height: 56,
             borderRadius: 16,
             backgroundColor: '#4F46E5',
             alignItems: 'center',
             justifyContent: 'center',
             paddingHorizontal: 20,
-            opacity: pressed ? 0.92 : 1,
-            transform: [{ scale: pressed ? 0.985 : 1 }],
             shadowColor: '#4F46E5',
             shadowOffset: { width: 0, height: 10 },
             shadowOpacity: 0.28,
             shadowRadius: 18,
             elevation: 8,
-          })}
+          }}
         >
           <Text
             style={{
@@ -99,7 +99,7 @@ export default function WelcomeScreen() {
           >
             Get Started
           </Text>
-        </Pressable>
+        </TouchableOpacity>
 
         {/* Flexible spacing down to footer */}
         <View style={{ flex: 1 }} />
