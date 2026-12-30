@@ -4,6 +4,7 @@ import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
 
 import type { SupportedLocale } from '../types/pack';
+import { setSfxDucked } from './feedback';
 
 type ExpoAudioModule = typeof import('expo-audio');
 
@@ -43,6 +44,8 @@ export interface SpeechClip {
   text: string;
   locale: SpeechLocale;
   slow?: boolean;
+  /** Optional custom TTS speech rate (e.g. 0.9 for single-word fallback). */
+  rate?: number;
 }
 
 /**
@@ -139,6 +142,7 @@ function tryPlayRecordedClip(
   clipId: string | undefined,
   sessionId: number,
   slow: boolean,
+  rateOverride: number | undefined,
   onDone: () => void
 ): boolean {
   const source = clipId ? RECORDED_CLIPS[clipId] : undefined;
@@ -158,10 +162,11 @@ function tryPlayRecordedClip(
     const player = expoAudio.createAudioPlayer(source);
     activePlayer = player;
 
-    if (slow) {
+    const targetRate = rateOverride ?? (slow ? 0.75 : 1.0);
+    if (targetRate !== 1.0) {
       try {
         player.shouldCorrectPitch = true;
-        player.setPlaybackRate(0.75);
+        player.setPlaybackRate(targetRate);
       } catch {
         // Ignore if playback rate adjustment is unsupported on this runtime.
       }
@@ -184,7 +189,6 @@ function tryPlayRecordedClip(
     if (__DEV__) {
       console.warn(`[audio] Failed to play clip "${clipId}" — falling back to device TTS.`, err);
     }
-    // Fall back cleanly to device TTS if expo-audio isn't rebuilt into the dev client yet.
     releaseActivePlayer(false);
     return false;
   }
@@ -192,7 +196,7 @@ function tryPlayRecordedClip(
 
 /**
  * Plays spoken text via bundled recorded MP3 clip (when available) or device TTS (`hi-IN` / `en-IN`).
- * Supports slow playback (rate 0.75) for beginners.
+ * Ducks SFX to ~30% while playing and restores after ~200 ms.
  * Uses a session token so stale callbacks from interrupted speech never clear a newer playing state.
  */
 export function speakText(
@@ -200,7 +204,8 @@ export function speakText(
   locale: SpeechLocale = 'en-IN',
   slow = false,
   onFinished?: () => void,
-  clipId?: string
+  clipId?: string,
+  rateOverride?: number
 ): void {
   clearSequenceTimer();
   const sessionId = ++activeSessionId;
@@ -210,11 +215,14 @@ export function speakText(
 
   const finishIfCurrent = () => {
     if (sessionId === activeSessionId) {
+      setSfxDucked(false);
       onFinished?.();
     }
   };
 
-  if (tryPlayRecordedClip(clipId, sessionId, slow, finishIfCurrent)) {
+  setSfxDucked(true);
+
+  if (tryPlayRecordedClip(clipId, sessionId, slow, rateOverride, finishIfCurrent)) {
     return;
   }
 
@@ -226,7 +234,7 @@ export function speakText(
   try {
     Speech.speak(text, {
       language: locale,
-      rate: slow ? 0.75 : 1.0,
+      rate: rateOverride ?? (slow ? 0.75 : 1.0),
       pitch: 1.0,
       onDone: finishIfCurrent,
       onStopped: finishIfCurrent,
@@ -255,14 +263,18 @@ export function speakSequence(
   stopNativeSpeech();
 
   if (clips.length === 0) {
+    setSfxDucked(false);
     callbacks.onComplete?.();
     return;
   }
+
+  setSfxDucked(true);
 
   const playAt = (index: number) => {
     if (sessionId !== activeSessionId) return;
     const clip = clips[index];
     if (!clip) {
+      setSfxDucked(false);
       callbacks.onComplete?.();
       return;
     }
@@ -272,6 +284,7 @@ export function speakSequence(
     const advanceOrFinish = () => {
       if (sessionId !== activeSessionId) return;
       if (index + 1 >= clips.length) {
+        setSfxDucked(false);
         callbacks.onComplete?.();
         return;
       }
@@ -283,17 +296,18 @@ export function speakSequence(
 
     const stopOrFail = () => {
       if (sessionId !== activeSessionId) return;
+      setSfxDucked(false);
       callbacks.onComplete?.();
     };
 
-    if (tryPlayRecordedClip(clip.id, sessionId, Boolean(clip.slow), advanceOrFinish)) {
+    if (tryPlayRecordedClip(clip.id, sessionId, Boolean(clip.slow), clip.rate, advanceOrFinish)) {
       return;
     }
 
     try {
       Speech.speak(clip.text, {
         language: clip.locale,
-        rate: clip.slow ? 0.75 : 1.0,
+        rate: clip.rate ?? (clip.slow ? 0.75 : 1.0),
         pitch: 1.0,
         onDone: advanceOrFinish,
         onStopped: stopOrFail,
@@ -312,4 +326,5 @@ export function stopSpeaking(): void {
   clearSequenceTimer();
   releaseActivePlayer(false);
   stopNativeSpeech();
+  setSfxDucked(false);
 }

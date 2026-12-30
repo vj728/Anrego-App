@@ -1,80 +1,116 @@
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Platform,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import Reanimated, {
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { FeedbackSpeakerButton } from '../../../components/audio-controls';
+import {
+  FeedbackSpeakerButton,
+  SoundBars,
+} from '../../../components/audio-controls';
+import {
+  hydrateSoundAndHaptics,
+  playRightSfx,
+  playSessionDoneSfx,
+  playTileIn,
+  playTileOut,
+  playWrongSfx,
+  stopSfx,
+} from '../../../speech/feedback';
 import { speakText, stopSpeaking } from '../../../speech/tts';
 import { markSectionCompleted, recordQuestionResult } from '../../../storage/progress';
+import type { SentenceType } from '../../../types/pack';
 
 const DOG_PUPPY = require('../../../../assets/images/lesson/dog-puppy.webp');
 const BOOK_IMG = require('../../../../assets/images/lesson/book.webp');
 const CAT_IMG = require('../../../../assets/images/lesson/cat.webp');
 const PEN_IMG = require('../../../../assets/images/lesson/pen.webp');
 
-const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const RIGHT_SENTENCE_DELAY_MS = 300;
+const TILE_LAYOUT_SPRING = LinearTransition.springify().damping(18).stiffness(190);
 
 interface ArrangeItem {
   id: string;
+  sentenceType: SentenceType;
   image: number;
   imageLabel: string;
   labelHi: string;
+  hindiMeaning: string;
   correctSentence: string;
   words: readonly string[];
   clipId: string;
 }
 
+const BADGE_CONFIG: Record<
+  SentenceType,
+  { tag: string; bg: string; textColor: string }
+> = {
+  positive: { tag: 'POSITIVE', bg: '#10B981', textColor: '#FFFFFF' },
+  negative: { tag: 'NEGATIVE', bg: '#EF4444', textColor: '#FFFFFF' },
+  question: { tag: 'QUESTION', bg: '#F59E0B', textColor: '#181A1F' },
+};
+
 const ARRANGE_ITEMS: readonly ArrangeItem[] = [
   {
     id: 'd1-arr-1',
+    sentenceType: 'positive',
     image: DOG_PUPPY,
     imageLabel: 'Friendly golden puppy',
     labelHi: 'हाँ वाला वाक्य',
+    hindiMeaning: 'यह एक कुत्ता है।',
     correctSentence: 'This is a dog.',
     words: ['this', 'is', 'a', 'dog'],
     clipId: 'day-01-form-pos',
   },
   {
     id: 'd1-arr-2',
+    sentenceType: 'positive',
     image: BOOK_IMG,
     imageLabel: 'Closed blue hardcover book',
     labelHi: 'हाँ वाला वाक्य',
+    hindiMeaning: 'यह एक किताब है।',
     correctSentence: 'This is a book.',
     words: ['this', 'is', 'a', 'book'],
     clipId: 'day-01-ex-book',
   },
   {
     id: 'd1-arr-3',
+    sentenceType: 'negative',
     image: DOG_PUPPY,
     imageLabel: 'Friendly golden puppy',
     labelHi: 'ना वाला वाक्य',
+    hindiMeaning: 'यह बिल्ली नहीं है।',
     correctSentence: 'This is not a cat.',
     words: ['this', 'is', 'not', 'a', 'cat'],
     clipId: 'day-01-form-neg',
   },
   {
     id: 'd1-arr-4',
+    sentenceType: 'question',
     image: CAT_IMG,
     imageLabel: 'Cute grey tabby kitten',
     labelHi: 'सवाल',
+    hindiMeaning: 'क्या यह एक बिल्ली है?',
     correctSentence: 'Is this a cat?',
     words: ['is', 'this', 'a', 'cat'],
     clipId: 'day-01-q-cat',
   },
   {
     id: 'd1-arr-5',
+    sentenceType: 'question',
     image: PEN_IMG,
     imageLabel: 'Blue ballpoint pen',
     labelHi: 'सवाल',
+    hindiMeaning: 'क्या यह एक पेन है?',
     correctSentence: 'Is this a pen?',
     words: ['is', 'this', 'a', 'pen'],
     clipId: 'day-01-q-pen',
@@ -82,6 +118,7 @@ const ARRANGE_ITEMS: readonly ArrangeItem[] = [
 ];
 
 type RoundPhase = 'building' | 'correct' | 'wrong_retry' | 'wrong_final';
+type PlaybackMode = 'normal' | 'slow' | null;
 
 /**
  * Returns lowercase unique tiles shuffled so they are never already in the correct order.
@@ -103,7 +140,6 @@ function shuffleNotInOrder(words: readonly string[]): string[] {
     }
   }
 
-  // Deterministic fallback guaranteed not to equal target (length >= 2).
   if (candidate.length >= 2) {
     return [...candidate.slice(1), candidate[0]];
   }
@@ -140,7 +176,7 @@ function NextArrowIcon() {
 
 function CheckIcon({ color = '#047857' }: { color?: string }) {
   return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
       <Path
         d="M5 13L9.5 17.5L19 7"
         stroke={color}
@@ -152,13 +188,14 @@ function CheckIcon({ color = '#047857' }: { color?: string }) {
   );
 }
 
-function CrossIcon({ color = '#B91C1C' }: { color?: string }) {
+function HintBulbIcon({ active }: { active: boolean }) {
+  const color = active ? '#3730A3' : '#5C626E';
   return (
-    <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
+    <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
       <Path
-        d="M6 6L18 18M18 6L6 18"
+        d="M9 18H15M10 21H14M12 3C8.69 3 6 5.69 6 9C6 11.22 7.21 13.16 9 14.2V16H15V14.2C16.79 13.16 18 11.22 18 9C18 5.69 15.31 3 12 3Z"
         stroke={color}
-        strokeWidth={2.5}
+        strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -179,95 +216,138 @@ export default function ArrangeScreen() {
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [phase, setPhase] = useState<RoundPhase>('building');
   const [attempt, setAttempt] = useState<1 | 2>(1);
-  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+  const [showHindiHelp, setShowHindiHelp] = useState(false);
+  const [playbackMode, setPlaybackMode] = useState<PlaybackMode>(null);
 
   const firstAttemptCorrectRef = useRef<boolean | null>(null);
-  const feedbackAnim = useRef(new Animated.Value(0)).current;
-  const shakeAnim = useRef(new Animated.Value(0)).current;
+  const rightVoiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Reanimated shared values for smooth answer shake & bottom feedback sheet slide-up
+  const shakeX = useSharedValue(0);
+  const sheetY = useSharedValue(160);
+  const sheetOpacity = useSharedValue(0);
+
+  const answerShakeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: shakeX.value }],
+  }));
+
+  const sheetAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: sheetY.value }],
+    opacity: sheetOpacity.value,
+  }));
 
   const currentItem = ARRANGE_ITEMS[questionIndex];
+  const badge = BADGE_CONFIG[currentItem.sentenceType];
   const allTilesUsed = selectedIndices.length === bankTiles.length;
   const isLocked = phase !== 'building';
+  const isWrong = phase === 'wrong_retry' || phase === 'wrong_final';
   const progressFraction = (questionIndex + 1) / totalQuestions;
+  const successTitle = questionIndex % 2 === 0 ? 'Excellent!' : 'Great job!';
 
-  const stopAudio = useCallback(() => {
-    stopSpeaking();
-    setIsAudioPlaying(false);
+  const clearRightTimer = useCallback(() => {
+    if (rightVoiceTimerRef.current !== null) {
+      clearTimeout(rightVoiceTimerRef.current);
+      rightVoiceTimerRef.current = null;
+    }
   }, []);
 
-  const playSentence = useCallback(
-    (item: ArrangeItem) => {
-      setIsAudioPlaying(true);
+  const stopAllAudio = useCallback(() => {
+    clearRightTimer();
+    stopSpeaking();
+    setPlaybackMode(null);
+  }, [clearRightTimer]);
+
+  const playFullSentence = useCallback(
+    (item: ArrangeItem, slow = false) => {
+      clearRightTimer();
+      setPlaybackMode(slow ? 'slow' : 'normal');
       speakText(
         item.correctSentence,
         'en-IN',
-        false,
+        slow,
         () => {
-          setIsAudioPlaying(false);
+          setPlaybackMode(null);
         },
         item.clipId
       );
     },
-    []
+    [clearRightTimer]
   );
 
-  const handleToggleSpeaker = useCallback(() => {
-    if (isAudioPlaying) {
-      stopAudio();
-      return;
-    }
-    playSentence(currentItem);
-  }, [currentItem, isAudioPlaying, playSentence, stopAudio]);
+  const handleToggleSpeaker = useCallback(
+    (slow = false) => {
+      const targetMode: PlaybackMode = slow ? 'slow' : 'normal';
+      if (playbackMode === targetMode) {
+        stopAllAudio();
+        return;
+      }
+      playFullSentence(currentItem, slow);
+    },
+    [currentItem, playFullSentence, playbackMode, stopAllAudio]
+  );
 
-  // Stop audio immediately when leaving this screen (back or moving forward).
+  const openFeedbackSheet = useCallback(() => {
+    sheetY.value = 120;
+    sheetOpacity.value = 0;
+    sheetY.value = withSpring(0, { damping: 20, stiffness: 185 });
+    sheetOpacity.value = withTiming(1, { duration: 180 });
+  }, [sheetOpacity, sheetY]);
+
+  const hideFeedbackSheet = useCallback(() => {
+    sheetY.value = 120;
+    sheetOpacity.value = 0;
+  }, [sheetOpacity, sheetY]);
+
+  const triggerShake = useCallback(() => {
+    shakeX.value = withSequence(
+      withTiming(-8, { duration: 55 }),
+      withTiming(8, { duration: 60 }),
+      withTiming(-5, { duration: 55 }),
+      withTiming(5, { duration: 55 }),
+      withTiming(0, { duration: 50 })
+    );
+  }, [shakeX]);
+
+  // Hydrate persisted Sound & Haptics preference on mount.
+  useEffect(() => {
+    void hydrateSoundAndHaptics();
+  }, []);
+
+  // Stop voice and SFX immediately when leaving this screen.
   useFocusEffect(
     useCallback(() => {
+      void hydrateSoundAndHaptics();
       return () => {
-        stopAudio();
+        stopAllAudio();
+        stopSfx();
       };
-    }, [stopAudio])
+    }, [stopAllAudio])
   );
 
   useEffect(() => {
     return () => {
+      clearRightTimer();
       stopSpeaking();
+      stopSfx();
     };
-  }, []);
-
-  const runCorrectPop = useCallback(() => {
-    feedbackAnim.setValue(0.95);
-    Animated.spring(feedbackAnim, {
-      toValue: 1,
-      friction: 6,
-      tension: 110,
-      useNativeDriver: USE_NATIVE_DRIVER,
-    }).start();
-  }, [feedbackAnim]);
-
-  const runWrongShake = useCallback(() => {
-    feedbackAnim.setValue(1);
-    shakeAnim.setValue(0);
-    Animated.sequence([
-      Animated.timing(shakeAnim, { toValue: -8, duration: 55, useNativeDriver: USE_NATIVE_DRIVER }),
-      Animated.timing(shakeAnim, { toValue: 8, duration: 60, useNativeDriver: USE_NATIVE_DRIVER }),
-      Animated.timing(shakeAnim, { toValue: -5, duration: 55, useNativeDriver: USE_NATIVE_DRIVER }),
-      Animated.timing(shakeAnim, { toValue: 5, duration: 55, useNativeDriver: USE_NATIVE_DRIVER }),
-      Animated.timing(shakeAnim, { toValue: 0, duration: 50, useNativeDriver: USE_NATIVE_DRIVER }),
-    ]).start();
-  }, [feedbackAnim, shakeAnim]);
+  }, [clearRightTimer]);
 
   const handleSelectBankTile = (bankIdx: number) => {
     if (isLocked) return;
     if (selectedIndices.includes(bankIdx)) return;
+
     const word = bankTiles[bankIdx];
     setSelectedIndices((prev) => [...prev, bankIdx]);
-    // Pronounce the tapped word immediately (cancels any prior word so rapid taps never overlap).
-    speakText(word, 'en-IN', false, undefined, `word-${word}`);
+    playTileIn();
+    // Single-word voice clip (fallback to expo-speech rate 0.9; cancels previous sound immediately).
+    speakText(word, 'en-IN', false, undefined, `word-${word}`, 0.9);
   };
 
   const handleRemovePlacedTile = (bankIdx: number) => {
     if (isLocked) return;
     setSelectedIndices((prev) => prev.filter((idx) => idx !== bankIdx));
+    // Sending a placed tile back plays tile-out SFX only (no word speech).
+    playTileOut();
   };
 
   const handleCheck = () => {
@@ -277,7 +357,7 @@ export default function ArrangeScreen() {
     const expectedOrder = currentItem.words.map((w) => w.toLowerCase()).join(' ');
     const isCorrect = userOrder === expectedOrder;
 
-    // Score counts first attempt only.
+    // Score counts the first attempt only.
     if (attempt === 1) {
       firstAttemptCorrectRef.current = isCorrect;
       void recordQuestionResult(currentItem.id, isCorrect, 1, false);
@@ -290,52 +370,66 @@ export default function ArrangeScreen() {
       );
     }
 
+    stopAllAudio();
+
     if (isCorrect) {
       setPhase('correct');
-      runCorrectPop();
-      playSentence(currentItem);
+      openFeedbackSheet();
+      playRightSfx();
+      // Wait briefly (~300 ms) so the chime peak fades before playing the full sentence.
+      const itemForAudio = currentItem;
+      rightVoiceTimerRef.current = setTimeout(() => {
+        rightVoiceTimerRef.current = null;
+        playFullSentence(itemForAudio, false);
+      }, RIGHT_SENTENCE_DELAY_MS);
       return;
     }
 
-    stopAudio();
     setPhase(attempt === 1 ? 'wrong_retry' : 'wrong_final');
-    runWrongShake();
+    playWrongSfx();
+    triggerShake();
+    openFeedbackSheet();
   };
 
   const handleRetry = () => {
-    stopAudio();
+    stopAllAudio();
+    hideFeedbackSheet();
+    // Clear only the placed tiles back to the bank smoothly so they can re-arrange quickly.
     setSelectedIndices([]);
     setAttempt(2);
     setPhase('building');
   };
 
   const handleNext = async () => {
-    stopAudio();
+    stopAllAudio();
+    hideFeedbackSheet();
+
     if (questionIndex + 1 < totalQuestions) {
       const nextIndex = questionIndex + 1;
       setQuestionIndex(nextIndex);
       setBankTiles(shuffleNotInOrder(ARRANGE_ITEMS[nextIndex].words));
       setSelectedIndices([]);
       setAttempt(1);
+      setShowHindiHelp(false);
       firstAttemptCorrectRef.current = null;
       setPhase('building');
       return;
     }
 
+    playSessionDoneSfx();
     await markSectionCompleted(`${lessonId}:arrange`);
     router.push('/mic-test');
   };
 
   const handleBack = () => {
-    stopAudio();
+    stopAllAudio();
+    stopSfx();
     router.back();
   };
 
-  const isWrong = phase === 'wrong_retry' || phase === 'wrong_final';
-
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: '#FAF9F6' }}>
-      {/* Top row: back arrow, thin progress bar, 1/5 to 5/5 */}
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: '#FAF9F6' }}>
+      {/* Header: back arrow, progress bar, Question X of 5 • Step 2 of 4 */}
       <View style={{ paddingHorizontal: 18, paddingTop: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <TouchableOpacity
@@ -388,7 +482,7 @@ export default function ArrangeScreen() {
 
         <Text
           style={{
-            marginTop: 6,
+            marginTop: 5,
             textAlign: 'center',
             fontFamily: 'Inter_500Medium',
             fontSize: 13.5,
@@ -396,7 +490,7 @@ export default function ArrangeScreen() {
             color: '#6B7280',
           }}
         >
-          Step 2 of 4 • Arrange
+          Question {questionIndex + 1} of {totalQuestions} • Step 2 of 4
         </Text>
       </View>
 
@@ -413,36 +507,52 @@ export default function ArrangeScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Indigo sentence-type pill */}
+        {/* Single color-coded sentence-type badge */}
         <View style={{ alignItems: 'center' }}>
           <View
             style={{
-              backgroundColor: '#3730A3',
+              backgroundColor: badge.bg,
               borderRadius: 999,
-              paddingHorizontal: 18,
+              paddingHorizontal: 16,
               paddingVertical: 6,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
             }}
           >
             <Text
               style={{
-                fontFamily: 'NotoSansDevanagari_500Medium',
-                fontSize: 14,
-                lineHeight: 20,
-                color: '#FFFFFF',
+                fontFamily: 'Inter_700Bold',
+                fontSize: 12,
+                letterSpacing: 0.6,
+                lineHeight: 16,
+                color: badge.textColor,
                 includeFontPadding: false,
                 textAlignVertical: 'center',
               }}
             >
-              {currentItem.labelHi}
+              {badge.tag}
+            </Text>
+            <Text
+              style={{
+                fontFamily: 'NotoSansDevanagari_500Medium',
+                fontSize: 13,
+                lineHeight: 18,
+                color: badge.textColor,
+                includeFontPadding: false,
+                textAlignVertical: 'center',
+              }}
+            >
+              • {currentItem.labelHi}
             </Text>
           </View>
         </View>
 
-        {/* Standalone cartoon illustration */}
-        <View style={{ alignItems: 'center', marginTop: 22, marginBottom: 24 }}>
+        {/* Flat cartoon illustration */}
+        <View style={{ alignItems: 'center', marginTop: 16, marginBottom: 10 }}>
           <Image
             source={currentItem.image}
-            style={{ width: 176, height: 176 }}
+            style={{ width: 158, height: 158 }}
             contentFit="contain"
             cachePolicy="memory-disk"
             priority="high"
@@ -451,70 +561,150 @@ export default function ArrangeScreen() {
           />
         </View>
 
-        {/* Dashed answer drop zone (wraps cleanly to 2 lines for the 5-tile negative sentence) */}
-        <Animated.View
-          style={{
-            minHeight: 74,
-            borderRadius: 14,
-            borderWidth: 1.5,
-            borderStyle: 'dashed',
-            borderColor: '#CBD5E1',
-            backgroundColor: '#FFFFFF',
-            paddingHorizontal: 12,
-            paddingVertical: 12,
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            transform: [{ translateX: shakeAnim }],
-          }}
+        {/* Easy-to-tap Hindi help toggle */}
+        <View style={{ alignItems: 'center', marginBottom: 16 }}>
+          <TouchableOpacity
+            onPress={() => setShowHindiHelp((prev) => !prev)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={showHindiHelp ? 'Hide Hindi help' : 'Show Hindi help'}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingHorizontal: 14,
+              paddingVertical: 7,
+              borderRadius: 999,
+              backgroundColor: showHindiHelp ? '#EEF2FF' : '#FFFFFF',
+              borderWidth: 1,
+              borderColor: showHindiHelp ? '#C7D2FE' : '#E5E7EB',
+            }}
+          >
+            <HintBulbIcon active={showHindiHelp} />
+            <Text
+              style={{
+                fontFamily: 'Inter_500Medium',
+                fontSize: 13,
+                lineHeight: 17,
+                color: showHindiHelp ? '#3730A3' : '#5C626E',
+                includeFontPadding: false,
+              }}
+            >
+              {showHindiHelp ? 'Hide Hindi help' : 'Show Hindi help'}
+            </Text>
+          </TouchableOpacity>
+
+          {showHindiHelp ? (
+            <Text
+              style={{
+                marginTop: 8,
+                fontFamily: 'NotoSansDevanagari_500Medium',
+                fontSize: 15,
+                lineHeight: 22,
+                color: '#3730A3',
+                textAlign: 'center',
+              }}
+            >
+              {currentItem.hindiMeaning}
+            </Text>
+          ) : null}
+        </View>
+
+        {/* Dashed answer drop zone (wraps cleanly to 2 lines for 5-tile negative sentence) */}
+        <Reanimated.View
+          style={[
+            {
+              minHeight: 74,
+              borderRadius: 14,
+              borderWidth: 1.5,
+              borderStyle: 'dashed',
+              borderColor:
+                phase === 'correct'
+                  ? '#10B981'
+                  : isWrong
+                    ? '#FCA5A5'
+                    : '#CBD5E1',
+              backgroundColor: '#FFFFFF',
+              paddingHorizontal: 12,
+              paddingVertical: 12,
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+            },
+            answerShakeStyle,
+          ]}
         >
-          {selectedIndices.map((bankIdx) => {
+          {selectedIndices.map((bankIdx, positionIdx) => {
             const word = bankTiles[bankIdx];
+            const isExactPos =
+              word.toLowerCase() === currentItem.words[positionIdx]?.toLowerCase();
+
+            let tileBg = '#FFFFFF';
+            let tileBorder = '#D1D5DB';
+            let tileText = '#181A1F';
+
+            if (phase === 'correct') {
+              tileBg = '#ECFDF5';
+              tileBorder = '#10B981';
+              tileText = '#047857';
+            } else if (isWrong) {
+              if (isExactPos) {
+                tileBg = '#ECFDF5';
+                tileBorder = '#10B981';
+                tileText = '#047857';
+              } else {
+                tileBg = '#FEF2F2';
+                tileBorder = '#EF4444';
+                tileText = '#B91C1C';
+              }
+            }
+
             return (
-              <TouchableOpacity
-                key={`placed-${bankIdx}`}
-                onPress={() => handleRemovePlacedTile(bankIdx)}
-                disabled={isLocked}
-                activeOpacity={0.82}
-                accessibilityRole="button"
-                accessibilityLabel={`${word}. Tap to remove`}
-                style={{
-                  minWidth: 46,
-                  height: 46,
-                  paddingHorizontal: 15,
-                  borderRadius: 12,
-                  backgroundColor: '#FFFFFF',
-                  borderWidth: 1,
-                  borderColor: '#D1D5DB',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  shadowColor: '#181A1F',
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.06,
-                  shadowRadius: 4,
-                  elevation: 2,
-                }}
-              >
-                <Text
+              <Reanimated.View key={`placed-${questionIndex}-${bankIdx}`} layout={TILE_LAYOUT_SPRING}>
+                <TouchableOpacity
+                  onPress={() => handleRemovePlacedTile(bankIdx)}
+                  disabled={isLocked}
+                  activeOpacity={0.82}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${word}. Tap to remove`}
                   style={{
-                    fontFamily: 'Outfit_700Bold',
-                    fontSize: 19,
-                    lineHeight: 24,
-                    color: '#181A1F',
-                    includeFontPadding: false,
-                    textAlignVertical: 'center',
+                    minWidth: 46,
+                    height: 46,
+                    paddingHorizontal: 15,
+                    borderRadius: 12,
+                    backgroundColor: tileBg,
+                    borderWidth: 1.5,
+                    borderColor: tileBorder,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    shadowColor: '#181A1F',
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.06,
+                    shadowRadius: 4,
+                    elevation: 2,
                   }}
                 >
-                  {word}
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={{
+                      fontFamily: 'Outfit_700Bold',
+                      fontSize: 19,
+                      lineHeight: 24,
+                      color: tileText,
+                      includeFontPadding: false,
+                      textAlignVertical: 'center',
+                    }}
+                  >
+                    {word}
+                  </Text>
+                </TouchableOpacity>
+              </Reanimated.View>
             );
           })}
-        </Animated.View>
+        </Reanimated.View>
 
-        {/* Shuffled lowercase tile bank with steady grey placeholders */}
+        {/* Shuffled lowercase word bank with steady grey placeholders */}
         <View
           style={{
             marginTop: 18,
@@ -540,7 +730,6 @@ export default function ArrangeScreen() {
                     justifyContent: 'center',
                   }}
                 >
-                  {/* Invisible text preserves the exact slot width so the bank never shifts */}
                   <Text
                     style={{
                       fontFamily: 'Outfit_700Bold',
@@ -557,161 +746,52 @@ export default function ArrangeScreen() {
             }
 
             return (
-              <TouchableOpacity
-                key={`bank-${questionIndex}-${bankIdx}`}
-                onPress={() => handleSelectBankTile(bankIdx)}
-                disabled={isLocked}
-                activeOpacity={0.82}
-                accessibilityRole="button"
-                accessibilityLabel={`${word}. Tap to place`}
-                style={{
-                  minWidth: 46,
-                  height: 46,
-                  paddingHorizontal: 15,
-                  borderRadius: 12,
-                  backgroundColor: '#FFFFFF',
-                  borderWidth: 1,
-                  borderColor: '#D1D5DB',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  shadowColor: '#181A1F',
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.06,
-                  shadowRadius: 4,
-                  elevation: 2,
-                }}
-              >
-                <Text
+              <Reanimated.View key={`bank-${questionIndex}-${bankIdx}`} layout={TILE_LAYOUT_SPRING}>
+                <TouchableOpacity
+                  onPress={() => handleSelectBankTile(bankIdx)}
+                  disabled={isLocked}
+                  activeOpacity={0.82}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${word}. Tap to place`}
                   style={{
-                    fontFamily: 'Outfit_700Bold',
-                    fontSize: 19,
-                    lineHeight: 24,
-                    color: '#181A1F',
-                    includeFontPadding: false,
-                    textAlignVertical: 'center',
+                    minWidth: 46,
+                    height: 46,
+                    paddingHorizontal: 15,
+                    borderRadius: 12,
+                    backgroundColor: '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: '#D1D5DB',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    shadowColor: '#181A1F',
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.06,
+                    shadowRadius: 4,
+                    elevation: 2,
                   }}
                 >
-                  {word}
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={{
+                      fontFamily: 'Outfit_700Bold',
+                      fontSize: 19,
+                      lineHeight: 24,
+                      color: '#181A1F',
+                      includeFontPadding: false,
+                      textAlignVertical: 'center',
+                    }}
+                  >
+                    {word}
+                  </Text>
+                </TouchableOpacity>
+              </Reanimated.View>
             );
           })}
         </View>
       </ScrollView>
 
-      {/* Bottom feedback panel + primary CTA */}
-      <View style={{ paddingHorizontal: 22, paddingTop: 6, paddingBottom: 20 }}>
-        {phase === 'correct' ? (
-          <Animated.View
-            style={{
-              marginBottom: 14,
-              borderRadius: 14,
-              backgroundColor: '#ECFDF5',
-              borderWidth: 1,
-              borderColor: '#A7F3D0',
-              paddingLeft: 14,
-              paddingRight: 10,
-              paddingVertical: 12,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              transform: [{ scale: feedbackAnim }],
-            }}
-          >
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-              <View style={{ marginTop: 1 }}>
-                <CheckIcon color="#047857" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    fontFamily: 'Inter_600SemiBold',
-                    fontSize: 16,
-                    lineHeight: 21,
-                    color: '#047857',
-                  }}
-                >
-                  Correct!
-                </Text>
-                <Text
-                  style={{
-                    marginTop: 2,
-                    fontFamily: 'Inter_500Medium',
-                    fontSize: 14.5,
-                    lineHeight: 20,
-                    color: '#181A1F',
-                  }}
-                >
-                  {currentItem.correctSentence}
-                </Text>
-              </View>
-            </View>
-            <FeedbackSpeakerButton
-              active={isAudioPlaying}
-              onPress={handleToggleSpeaker}
-              tone="success"
-              accessibilityLabel={`Replay: ${currentItem.correctSentence}`}
-            />
-          </Animated.View>
-        ) : null}
-
-        {isWrong ? (
-          <Animated.View
-            style={{
-              marginBottom: 14,
-              borderRadius: 14,
-              backgroundColor: '#FEF2F2',
-              borderWidth: 1,
-              borderColor: '#FECACA',
-              paddingLeft: 14,
-              paddingRight: 10,
-              paddingVertical: 12,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              transform: [{ translateX: shakeAnim }],
-            }}
-          >
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-              <View style={{ marginTop: 2 }}>
-                <CrossIcon color="#B91C1C" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    fontFamily: 'Inter_600SemiBold',
-                    fontSize: 16,
-                    lineHeight: 21,
-                    color: '#B91C1C',
-                  }}
-                >
-                  Correct:
-                </Text>
-                <Text
-                  style={{
-                    marginTop: 2,
-                    fontFamily: 'Inter_500Medium',
-                    fontSize: 14.5,
-                    lineHeight: 20,
-                    color: '#181A1F',
-                  }}
-                >
-                  {currentItem.correctSentence}
-                </Text>
-              </View>
-            </View>
-            <FeedbackSpeakerButton
-              active={isAudioPlaying}
-              onPress={handleToggleSpeaker}
-              tone="danger"
-              accessibilityLabel={`Play correct sentence: ${currentItem.correctSentence}`}
-            />
-          </Animated.View>
-        ) : null}
-
-        {phase === 'building' ? (
+      {/* Bottom Check CTA (while building) */}
+      {phase === 'building' ? (
+        <SafeAreaView edges={['bottom']} style={{ paddingHorizontal: 22, paddingTop: 6, paddingBottom: 18 }}>
           <TouchableOpacity
             onPress={handleCheck}
             disabled={!allTilesUsed}
@@ -749,86 +829,316 @@ export default function ArrangeScreen() {
               Check
             </Text>
           </TouchableOpacity>
-        ) : null}
+        </SafeAreaView>
+      ) : null}
 
-        {phase === 'wrong_retry' ? (
-          <TouchableOpacity
-            onPress={handleRetry}
-            activeOpacity={0.88}
-            accessibilityRole="button"
-            accessibilityLabel="Try again"
-            style={{
-              width: '100%',
-              alignSelf: 'stretch',
-              height: 56,
-              borderRadius: 16,
-              backgroundColor: '#4F46E5',
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingHorizontal: 20,
-              shadowColor: '#4F46E5',
-              shadowOffset: { width: 0, height: 10 },
-              shadowOpacity: 0.28,
-              shadowRadius: 18,
+      {/* Soft-emerald slide-up Right-answer feedback sheet */}
+      {phase === 'correct' ? (
+        <Reanimated.View
+          style={[
+            {
+              backgroundColor: '#ECFDF5',
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderTopWidth: 1.5,
+              borderColor: '#6EE7B7',
+              paddingHorizontal: 22,
+              paddingTop: 18,
+              shadowColor: '#047857',
+              shadowOffset: { width: 0, height: -4 },
+              shadowOpacity: 0.08,
+              shadowRadius: 12,
               elevation: 8,
-            }}
-          >
-            <Text
+            },
+            sheetAnimatedStyle,
+          ]}
+        >
+          <SafeAreaView edges={['bottom']} style={{ paddingBottom: 18 }}>
+            <View
               style={{
-                fontFamily: 'Inter_600SemiBold',
-                color: '#FFFFFF',
-                fontSize: 18,
-                lineHeight: 22,
-                includeFontPadding: false,
-                textAlignVertical: 'center',
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: 10,
               }}
             >
-              Try again
-            </Text>
-          </TouchableOpacity>
-        ) : null}
+              <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                  <CheckIcon color="#047857" />
+                  <Text
+                    style={{
+                      fontFamily: 'Outfit_700Bold',
+                      fontSize: 21,
+                      lineHeight: 26,
+                      color: '#047857',
+                    }}
+                  >
+                    {successTitle}
+                  </Text>
+                </View>
 
-        {phase === 'correct' || phase === 'wrong_final' ? (
-          <TouchableOpacity
-            onPress={() => void handleNext()}
-            activeOpacity={0.88}
-            accessibilityRole="button"
-            accessibilityLabel="Next"
-            style={{
-              width: '100%',
-              alignSelf: 'stretch',
-              height: 56,
-              borderRadius: 16,
-              backgroundColor: '#4F46E5',
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              paddingHorizontal: 20,
-              shadowColor: '#4F46E5',
-              shadowOffset: { width: 0, height: 10 },
-              shadowOpacity: 0.28,
-              shadowRadius: 18,
-              elevation: 8,
-            }}
-          >
-            <Text
+                <Text
+                  style={{
+                    marginTop: 6,
+                    fontFamily: 'Outfit_700Bold',
+                    fontSize: 18,
+                    lineHeight: 24,
+                    color: '#181A1F',
+                  }}
+                >
+                  {currentItem.correctSentence}
+                </Text>
+                <Text
+                  style={{
+                    marginTop: 2,
+                    fontFamily: 'NotoSansDevanagari_500Medium',
+                    fontSize: 14.5,
+                    lineHeight: 21,
+                    color: '#065F46',
+                  }}
+                >
+                  {currentItem.hindiMeaning}
+                </Text>
+              </View>
+
+              <View style={{ alignItems: 'flex-end', gap: 8 }}>
+                <FeedbackSpeakerButton
+                  active={playbackMode === 'normal'}
+                  onPress={() => handleToggleSpeaker(false)}
+                  tone="success"
+                  accessibilityLabel={`Replay: ${currentItem.correctSentence}`}
+                />
+                <TouchableOpacity
+                  onPress={() => handleToggleSpeaker(true)}
+                  activeOpacity={0.82}
+                  accessibilityRole="button"
+                  accessibilityLabel="Play slowly at 0.75x"
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                    paddingHorizontal: 10,
+                    height: 28,
+                    borderRadius: 999,
+                    backgroundColor: playbackMode === 'slow' ? '#6EE7B7' : '#D1FAE5',
+                  }}
+                >
+                  {playbackMode === 'slow' ? (
+                    <SoundBars color="#047857" height={11} barWidth={2} gap={2} />
+                  ) : null}
+                  <Text
+                    style={{
+                      fontFamily: 'Inter_600SemiBold',
+                      fontSize: 12,
+                      lineHeight: 16,
+                      color: '#047857',
+                      includeFontPadding: false,
+                    }}
+                  >
+                    Slow 0.75x
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              onPress={() => void handleNext()}
+              activeOpacity={0.88}
+              accessibilityRole="button"
+              accessibilityLabel="Next"
               style={{
-                fontFamily: 'Inter_600SemiBold',
-                color: '#FFFFFF',
-                fontSize: 18,
-                lineHeight: 22,
-                includeFontPadding: false,
-                textAlignVertical: 'center',
+                marginTop: 16,
+                width: '100%',
+                alignSelf: 'stretch',
+                height: 54,
+                borderRadius: 16,
+                backgroundColor: '#4F46E5',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                paddingHorizontal: 20,
+                shadowColor: '#4F46E5',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.25,
+                shadowRadius: 14,
+                elevation: 6,
               }}
             >
-              Next
-            </Text>
-            <NextArrowIcon />
-          </TouchableOpacity>
-        ) : null}
-      </View>
+              <Text
+                style={{
+                  fontFamily: 'Inter_600SemiBold',
+                  color: '#FFFFFF',
+                  fontSize: 17.5,
+                  lineHeight: 22,
+                  includeFontPadding: false,
+                  textAlignVertical: 'center',
+                }}
+              >
+                Next
+              </Text>
+              <NextArrowIcon />
+            </TouchableOpacity>
+          </SafeAreaView>
+        </Reanimated.View>
+      ) : null}
+
+      {/* Friendly soft-coral slide-up Wrong-answer feedback sheet */}
+      {isWrong ? (
+        <Reanimated.View
+          style={[
+            {
+              backgroundColor: '#FEF2F2',
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderTopWidth: 1.5,
+              borderColor: '#FCA5A5',
+              paddingHorizontal: 22,
+              paddingTop: 18,
+              shadowColor: '#B91C1C',
+              shadowOffset: { width: 0, height: -4 },
+              shadowOpacity: 0.08,
+              shadowRadius: 12,
+              elevation: 8,
+            },
+            sheetAnimatedStyle,
+          ]}
+        >
+          <SafeAreaView edges={['bottom']} style={{ paddingBottom: 18 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    fontFamily: 'Outfit_700Bold',
+                    fontSize: 19.5,
+                    lineHeight: 25,
+                    color: '#B91C1C',
+                  }}
+                >
+                  {phase === 'wrong_retry'
+                    ? 'Not quite — try again!'
+                    : 'Almost! Check the word order.'}
+                </Text>
+
+                <Text
+                  style={{
+                    marginTop: 6,
+                    fontFamily: 'Outfit_700Bold',
+                    fontSize: 18,
+                    lineHeight: 24,
+                    color: '#181A1F',
+                  }}
+                >
+                  {currentItem.correctSentence}
+                </Text>
+                <Text
+                  style={{
+                    marginTop: 2,
+                    fontFamily: 'NotoSansDevanagari_500Medium',
+                    fontSize: 14.5,
+                    lineHeight: 21,
+                    color: '#991B1B',
+                  }}
+                >
+                  {currentItem.hindiMeaning}
+                </Text>
+              </View>
+
+              <FeedbackSpeakerButton
+                active={playbackMode === 'normal'}
+                onPress={() => handleToggleSpeaker(false)}
+                tone="danger"
+                accessibilityLabel={`Play correct sentence: ${currentItem.correctSentence}`}
+              />
+            </View>
+
+            {phase === 'wrong_retry' ? (
+              <TouchableOpacity
+                onPress={handleRetry}
+                activeOpacity={0.88}
+                accessibilityRole="button"
+                accessibilityLabel="Try again"
+                style={{
+                  marginTop: 16,
+                  width: '100%',
+                  alignSelf: 'stretch',
+                  height: 54,
+                  borderRadius: 16,
+                  backgroundColor: '#EF4444',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: 20,
+                  shadowColor: '#EF4444',
+                  shadowOffset: { width: 0, height: 8 },
+                  shadowOpacity: 0.22,
+                  shadowRadius: 14,
+                  elevation: 6,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: 'Inter_600SemiBold',
+                    color: '#FFFFFF',
+                    fontSize: 17.5,
+                    lineHeight: 22,
+                    includeFontPadding: false,
+                    textAlignVertical: 'center',
+                  }}
+                >
+                  Try again
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                onPress={() => void handleNext()}
+                activeOpacity={0.88}
+                accessibilityRole="button"
+                accessibilityLabel="Next"
+                style={{
+                  marginTop: 16,
+                  width: '100%',
+                  alignSelf: 'stretch',
+                  height: 54,
+                  borderRadius: 16,
+                  backgroundColor: '#4F46E5',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  paddingHorizontal: 20,
+                  shadowColor: '#4F46E5',
+                  shadowOffset: { width: 0, height: 8 },
+                  shadowOpacity: 0.25,
+                  shadowRadius: 14,
+                  elevation: 6,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: 'Inter_600SemiBold',
+                    color: '#FFFFFF',
+                    fontSize: 17.5,
+                    lineHeight: 22,
+                    includeFontPadding: false,
+                    textAlignVertical: 'center',
+                  }}
+                >
+                  Next
+                </Text>
+                <NextArrowIcon />
+              </TouchableOpacity>
+            )}
+          </SafeAreaView>
+        </Reanimated.View>
+      ) : null}
     </SafeAreaView>
   );
 }

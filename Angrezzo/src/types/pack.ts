@@ -152,6 +152,7 @@ export interface ProgressState {
   dailyGoalMinutes: DailyGoalMinutes;
   comfortLevel: ComfortLevel;
   dailyReminder: ReminderPreference;
+  soundAndHapticsEnabled: boolean;
   completedSections: string[];
   questionResults: Record<
     string,

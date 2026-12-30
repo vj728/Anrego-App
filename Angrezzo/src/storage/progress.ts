@@ -22,6 +22,7 @@ export const DEFAULT_PROGRESS: ProgressState = {
     minute: 0,
     period: 'PM',
   },
+  soundAndHapticsEnabled: true,
   completedSections: [],
   questionResults: {},
   mistakeIds: [],
@@ -36,6 +37,7 @@ export async function loadProgress(): Promise<ProgressState> {
     return {
       ...DEFAULT_PROGRESS,
       ...parsed,
+      soundAndHapticsEnabled: parsed.soundAndHapticsEnabled ?? true,
       questionResults: parsed.questionResults ?? {},
       completedSections: parsed.completedSections ?? [],
       mistakeIds: parsed.mistakeIds ?? [],
@@ -86,6 +88,13 @@ export async function updateDailyReminder(
 ): Promise<ProgressState> {
   const current = await loadProgress();
   const next: ProgressState = { ...current, dailyReminder };
+  await saveProgress(next);
+  return next;
+}
+
+export async function updateSoundAndHaptics(enabled: boolean): Promise<ProgressState> {
+  const current = await loadProgress();
+  const next: ProgressState = { ...current, soundAndHapticsEnabled: enabled };
   await saveProgress(next);
   return next;
 }
