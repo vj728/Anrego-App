@@ -259,7 +259,10 @@ export default function ArrangeScreen() {
   const handleSelectBankTile = (bankIdx: number) => {
     if (isLocked) return;
     if (selectedIndices.includes(bankIdx)) return;
+    const word = bankTiles[bankIdx];
     setSelectedIndices((prev) => [...prev, bankIdx]);
+    // Pronounce the tapped word immediately (cancels any prior word so rapid taps never overlap).
+    speakText(word, 'en-IN', false, undefined, `word-${word}`);
   };
 
   const handleRemovePlacedTile = (bankIdx: number) => {
@@ -294,6 +297,7 @@ export default function ArrangeScreen() {
       return;
     }
 
+    stopAudio();
     setPhase(attempt === 1 ? 'wrong_retry' : 'wrong_final');
     runWrongShake();
   };
