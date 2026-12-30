@@ -862,7 +862,7 @@ export default function SayScreen() {
 
     playSessionDoneSfx();
     await markSectionCompleted(`${lessonId}:say`);
-    router.push('/mic-test');
+    router.push(`/lesson/${lessonId}/answer`);
   };
 
   const handleBack = () => {

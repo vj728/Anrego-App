@@ -80,6 +80,11 @@ export interface AnswerQuestion {
 
 export type SpokenQuestion = SayItQuestion | AnswerQuestion;
 
+export interface DayWordEntry {
+  word: string;
+  hindi: string;
+}
+
 export interface LessonPack {
   id: string;
   day: number;
@@ -88,6 +93,7 @@ export interface LessonPack {
   subtitleHi: string;
   /** True if all nouns in this topic intentionally start with consonants ("a ___"). */
   consonantStartOnly?: boolean;
+  wordList?: DayWordEntry[];
   understand: UnderstandCard[];
   arrange: ArrangeQuestion[];
   sayIt: SayItQuestion[];
