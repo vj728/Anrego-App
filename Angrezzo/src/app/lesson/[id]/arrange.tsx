@@ -418,7 +418,7 @@ export default function ArrangeScreen() {
 
     playSessionDoneSfx();
     await markSectionCompleted(`${lessonId}:arrange`);
-    router.push('/mic-test');
+    router.push(`/lesson/${lessonId}/say` as never);
   };
 
   const handleBack = () => {
