@@ -53,9 +53,14 @@ import {
   stopSpeaking,
 } from '../../../speech/tts';
 import {
+  getNextPracticeRoute,
+  parsePracticeQueue,
+} from '../../../data/day01-review';
+import {
   loadProgress,
   markSectionCompleted,
   recordQuestionResult,
+  removePracticeMistake,
 } from '../../../storage/progress';
 import type { SentenceType, SupportedLocale } from '../../../types/pack';
 
@@ -346,10 +351,25 @@ function SideWaveArcs({ side }: { side: 'left' | 'right' }) {
 
 export default function SayScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, practice, queue } = useLocalSearchParams<{
+    id?: string;
+    practice?: string;
+    queue?: string;
+  }>();
   const lessonId = typeof id === 'string' && id.length > 0 ? id : 'day-01-this-is';
+  const isPractice = practice === '1';
+  const [practiceQueue] = useState<string[]>(() =>
+    isPractice ? parsePracticeQueue(queue) : []
+  );
+  const [items] = useState<SayItem[]>(() => {
+    if (!isPractice) return [...SAY_ITEMS];
+    const filtered = practiceQueue
+      .map((qid) => SAY_ITEMS.find((item) => item.id === qid))
+      .filter((item): item is SayItem => Boolean(item));
+    return filtered.length > 0 ? filtered : [...SAY_ITEMS];
+  });
 
-  const totalQuestions = SAY_ITEMS.length;
+  const totalQuestions = items.length;
   const [locale, setLocale] = useState<SupportedLocale>('en-IN');
   const [questionIndex, setQuestionIndex] = useState(0);
   const [attempt, setAttempt] = useState<1 | 2>(1);
@@ -403,7 +423,7 @@ export default function SayScreen() {
     opacity: sheetOpacity.value,
   }));
 
-  const currentItem = SAY_ITEMS[questionIndex];
+  const currentItem = items[questionIndex];
   const badge = BADGE_CONFIG[currentItem.sentenceType];
   const isPromptPlaying = playbackMode === 'prompt';
   const isListening = phase === 'listening';
@@ -573,7 +593,7 @@ export default function SayScreen() {
 
   const handleGradedResult = useCallback(
     (topTranscript: string) => {
-      const item = SAY_ITEMS[questionIndexRef.current];
+      const item = items[questionIndexRef.current];
       const currentAttempt = attemptRef.current;
 
       listeningRef.current = false;
@@ -588,8 +608,12 @@ export default function SayScreen() {
       setHeardText(topTranscript);
       setIsMissingA(!isCorrect && result.feedbackCode === 'missing_a');
 
-      // Score counts the first attempt only.
-      if (currentAttempt === 1) {
+      if (isPractice) {
+        if (isCorrect) {
+          void removePracticeMistake(item.id);
+        }
+      } else if (currentAttempt === 1) {
+        // Score counts the first attempt only.
         firstAttemptCorrectRef.current = isCorrect;
         void recordQuestionResult(item.id, isCorrect, 1, false);
       } else {
@@ -624,7 +648,7 @@ export default function SayScreen() {
         }
       }, FEEDBACK_VOICE_DELAY_MS);
     },
-    [clearSpeechTimers, openSheet, playAnswerAudio]
+    [clearSpeechTimers, isPractice, items, openSheet, playAnswerAudio]
   );
 
   // Speech recognition events
@@ -719,17 +743,17 @@ export default function SayScreen() {
   // Auto-play prompt when each question loads: Q1 plays intro + Hindi; Q2–Q10 play Hindi only.
   useEffect(() => {
     clearAudioTimers();
-    const item = SAY_ITEMS[questionIndex];
+    const item = items[questionIndex];
     autoPromptTimerRef.current = setTimeout(() => {
       autoPromptTimerRef.current = null;
       if (!isFocusedRef.current || listeningRef.current) return;
-      playPromptForItem(item, questionIndex === 0);
+      playPromptForItem(item, !isPractice && questionIndex === 0);
     }, AUTO_PROMPT_DELAY_MS);
 
     return () => {
       clearAudioTimers();
     };
-  }, [clearAudioTimers, playPromptForItem, questionIndex]);
+  }, [clearAudioTimers, isPractice, items, playPromptForItem, questionIndex]);
 
   const handleTogglePromptSpeaker = () => {
     if (isListening) return;
@@ -840,7 +864,7 @@ export default function SayScreen() {
     stopAllMedia();
     hideSheet();
 
-    if (skipped) {
+    if (skipped && !isPractice) {
       await recordQuestionResult(currentItem.id, false, attempt, true);
     }
 
@@ -861,6 +885,12 @@ export default function SayScreen() {
     }
 
     playSessionDoneSfx();
+    if (isPractice) {
+      const nextRoute = getNextPracticeRoute(lessonId, 'say', practiceQueue);
+      router.replace((nextRoute ?? `/lesson/${lessonId}/done`) as never);
+      return;
+    }
+
     await markSectionCompleted(`${lessonId}:say`);
     router.push(`/lesson/${lessonId}/answer`);
   };
@@ -933,7 +963,9 @@ export default function SayScreen() {
             color: '#6B7280',
           }}
         >
-          Step 3 of 4 • Hindi to English
+          {isPractice
+            ? 'Practice • Review mistakes'
+            : 'Step 3 of 4 • Hindi to English'}
         </Text>
       </View>
 

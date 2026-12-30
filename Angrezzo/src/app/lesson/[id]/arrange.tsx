@@ -18,6 +18,10 @@ import {
   SoundBars,
 } from '../../../components/audio-controls';
 import {
+  getNextPracticeRoute,
+  parsePracticeQueue,
+} from '../../../data/day01-review';
+import {
   hydrateSoundAndHaptics,
   playRightSfx,
   playSessionDoneSfx,
@@ -27,7 +31,11 @@ import {
   stopSfx,
 } from '../../../speech/feedback';
 import { speakText, stopSpeaking } from '../../../speech/tts';
-import { markSectionCompleted, recordQuestionResult } from '../../../storage/progress';
+import {
+  markSectionCompleted,
+  recordQuestionResult,
+  removePracticeMistake,
+} from '../../../storage/progress';
 import type { SentenceType } from '../../../types/pack';
 
 const DOG_PUPPY = require('../../../../assets/images/lesson/dog-puppy.webp');
@@ -205,13 +213,28 @@ function HintBulbIcon({ active }: { active: boolean }) {
 
 export default function ArrangeScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, practice, queue } = useLocalSearchParams<{
+    id?: string;
+    practice?: string;
+    queue?: string;
+  }>();
   const lessonId = typeof id === 'string' && id.length > 0 ? id : 'day-01-this-is';
+  const isPractice = practice === '1';
+  const [practiceQueue] = useState<string[]>(() =>
+    isPractice ? parsePracticeQueue(queue) : []
+  );
+  const [activeItems] = useState<ArrangeItem[]>(() => {
+    if (!isPractice) return [...ARRANGE_ITEMS];
+    const filtered = practiceQueue
+      .map((qid) => ARRANGE_ITEMS.find((item) => item.id === qid))
+      .filter((item): item is ArrangeItem => Boolean(item));
+    return filtered.length > 0 ? filtered : [...ARRANGE_ITEMS];
+  });
 
-  const totalQuestions = ARRANGE_ITEMS.length;
+  const totalQuestions = activeItems.length;
   const [questionIndex, setQuestionIndex] = useState(0);
   const [bankTiles, setBankTiles] = useState<string[]>(() =>
-    shuffleNotInOrder(ARRANGE_ITEMS[0].words)
+    shuffleNotInOrder(activeItems[0].words)
   );
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [phase, setPhase] = useState<RoundPhase>('building');
@@ -236,7 +259,7 @@ export default function ArrangeScreen() {
     opacity: sheetOpacity.value,
   }));
 
-  const currentItem = ARRANGE_ITEMS[questionIndex];
+  const currentItem = activeItems[questionIndex];
   const badge = BADGE_CONFIG[currentItem.sentenceType];
   const allTilesUsed = selectedIndices.length === bankTiles.length;
   const isLocked = phase !== 'building';
@@ -357,8 +380,14 @@ export default function ArrangeScreen() {
     const expectedOrder = currentItem.words.map((w) => w.toLowerCase()).join(' ');
     const isCorrect = userOrder === expectedOrder;
 
-    // Score counts the first attempt only.
-    if (attempt === 1) {
+    if (isPractice) {
+      // Practice only: never change the saved first-attempt score.
+      // Remove from "Practise these again" only when answered correctly.
+      if (isCorrect) {
+        void removePracticeMistake(currentItem.id);
+      }
+    } else if (attempt === 1) {
+      // Score counts the first attempt only.
       firstAttemptCorrectRef.current = isCorrect;
       void recordQuestionResult(currentItem.id, isCorrect, 1, false);
     } else {
@@ -407,7 +436,7 @@ export default function ArrangeScreen() {
     if (questionIndex + 1 < totalQuestions) {
       const nextIndex = questionIndex + 1;
       setQuestionIndex(nextIndex);
-      setBankTiles(shuffleNotInOrder(ARRANGE_ITEMS[nextIndex].words));
+      setBankTiles(shuffleNotInOrder(activeItems[nextIndex].words));
       setSelectedIndices([]);
       setAttempt(1);
       setShowHindiHelp(false);
@@ -417,6 +446,12 @@ export default function ArrangeScreen() {
     }
 
     playSessionDoneSfx();
+    if (isPractice) {
+      const nextRoute = getNextPracticeRoute(lessonId, 'arrange', practiceQueue);
+      router.replace((nextRoute ?? `/lesson/${lessonId}/done`) as never);
+      return;
+    }
+
     await markSectionCompleted(`${lessonId}:arrange`);
     router.push(`/lesson/${lessonId}/say` as never);
   };
@@ -490,7 +525,9 @@ export default function ArrangeScreen() {
             color: '#6B7280',
           }}
         >
-          Question {questionIndex + 1} of {totalQuestions} • Step 2 of 4
+          {isPractice
+            ? `Practice ${questionIndex + 1} of ${totalQuestions} • Review mistakes`
+            : `Question ${questionIndex + 1} of ${totalQuestions} • Step 2 of 4`}
         </Text>
       </View>
 

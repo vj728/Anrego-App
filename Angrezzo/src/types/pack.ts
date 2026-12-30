@@ -151,6 +151,12 @@ export interface ReminderPreference {
   period: TimePeriod;
 }
 
+export interface LessonScoreSnapshot {
+  firstTryCorrect: number;
+  total: number;
+  completedAt: string;
+}
+
 export interface ProgressState {
   consentAcceptedAt: string | null;
   parentConsentConfirmed: boolean;
@@ -160,6 +166,7 @@ export interface ProgressState {
   dailyReminder: ReminderPreference;
   soundAndHapticsEnabled: boolean;
   completedSections: string[];
+  lessonScores?: Record<string, LessonScoreSnapshot>;
   questionResults: Record<
     string,
     {

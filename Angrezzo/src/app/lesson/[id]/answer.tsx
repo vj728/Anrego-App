@@ -53,9 +53,14 @@ import {
   stopSpeaking,
 } from '../../../speech/tts';
 import {
+  getNextPracticeRoute,
+  parsePracticeQueue,
+} from '../../../data/day01-review';
+import {
   loadProgress,
   markSectionCompleted,
   recordQuestionResult,
+  removePracticeMistake,
 } from '../../../storage/progress';
 import type {
   AnswerPolarity,
@@ -389,11 +394,25 @@ function SideWaveArcs({ side }: { side: 'left' | 'right' }) {
 
 export default function AnswerScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, practice, queue } = useLocalSearchParams<{
+    id?: string;
+    practice?: string;
+    queue?: string;
+  }>();
   const lessonId = typeof id === 'string' && id.length > 0 ? id : 'day-01-this-is';
+  const isPractice = practice === '1';
+  const [practiceQueue] = useState<string[]>(() =>
+    isPractice ? parsePracticeQueue(queue) : []
+  );
 
-  // Shuffle the 10 questions once per session.
-  const [items] = useState<AnswerItem[]>(() => shuffleItems([...ANSWER_ITEMS]));
+  // Shuffle the 10 questions once per normal session; preserve queue order in practice mode.
+  const [items] = useState<AnswerItem[]>(() => {
+    if (!isPractice) return shuffleItems([...ANSWER_ITEMS]);
+    const filtered = practiceQueue
+      .map((qid) => ANSWER_ITEMS.find((item) => item.id === qid))
+      .filter((item): item is AnswerItem => Boolean(item));
+    return filtered.length > 0 ? filtered : shuffleItems([...ANSWER_ITEMS]);
+  });
   const totalQuestions = items.length;
 
   const [locale, setLocale] = useState<SupportedLocale>('en-IN');
@@ -706,8 +725,13 @@ export default function AnswerScreen() {
         setWrongKind('mismatch');
       }
 
-      // Score counts the first attempt only.
-      if (currentAttempt === 1) {
+      if (isPractice) {
+        // Practice only: never change the saved first-attempt score.
+        if (isCorrect) {
+          void removePracticeMistake(item.id);
+        }
+      } else if (currentAttempt === 1) {
+        // Score counts the first attempt only.
         firstAttemptCorrectRef.current = isCorrect;
         void recordQuestionResult(item.id, isCorrect, 1, false);
       } else {
@@ -742,7 +766,7 @@ export default function AnswerScreen() {
         }
       }, FEEDBACK_VOICE_DELAY_MS);
     },
-    [clearSpeechTimers, items, openSheet, playAnswerAudio]
+    [clearSpeechTimers, isPractice, items, openSheet, playAnswerAudio]
   );
 
   // Speech recognition events
@@ -842,13 +866,13 @@ export default function AnswerScreen() {
     autoPromptTimerRef.current = setTimeout(() => {
       autoPromptTimerRef.current = null;
       if (!isFocusedRef.current || listeningRef.current) return;
-      playPromptForItem(item, questionIndex === 0, true);
+      playPromptForItem(item, !isPractice && questionIndex === 0, true);
     }, AUTO_PROMPT_DELAY_MS);
 
     return () => {
       clearAudioTimers();
     };
-  }, [clearAudioTimers, items, playPromptForItem, questionIndex]);
+  }, [clearAudioTimers, isPractice, items, playPromptForItem, questionIndex]);
 
   const handleTogglePromptSpeaker = () => {
     if (isListening) return;
@@ -903,7 +927,7 @@ export default function AnswerScreen() {
     stopAllMedia();
     hideSheet();
 
-    if (skipped) {
+    if (skipped && !isPractice) {
       await recordQuestionResult(currentItem.id, false, attempt, true);
     }
 
@@ -923,9 +947,15 @@ export default function AnswerScreen() {
       return;
     }
 
-    playSessionDoneSfx();
+    if (isPractice) {
+      playSessionDoneSfx();
+      const nextRoute = getNextPracticeRoute(lessonId, 'answer', practiceQueue);
+      router.replace((nextRoute ?? `/lesson/${lessonId}/done`) as never);
+      return;
+    }
+
     await markSectionCompleted(`${lessonId}:answer`);
-    router.push('/mic-test');
+    router.replace(`/lesson/${lessonId}/done?celebrate=1` as never);
   };
 
   const handleBack = () => {
@@ -998,7 +1028,7 @@ export default function AnswerScreen() {
             color: '#6B7280',
           }}
         >
-          Step 4 of 4 • Answer
+          {isPractice ? 'Practice • Review mistakes' : 'Step 4 of 4 • Answer'}
         </Text>
       </View>
 

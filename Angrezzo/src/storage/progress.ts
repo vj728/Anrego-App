@@ -24,6 +24,7 @@ export const DEFAULT_PROGRESS: ProgressState = {
   },
   soundAndHapticsEnabled: true,
   completedSections: [],
+  lessonScores: {},
   questionResults: {},
   mistakeIds: [],
   lastActiveQuestionId: null,
@@ -38,6 +39,7 @@ export async function loadProgress(): Promise<ProgressState> {
       ...DEFAULT_PROGRESS,
       ...parsed,
       soundAndHapticsEnabled: parsed.soundAndHapticsEnabled ?? true,
+      lessonScores: parsed.lessonScores ?? {},
       questionResults: parsed.questionResults ?? {},
       completedSections: parsed.completedSections ?? [],
       mistakeIds: parsed.mistakeIds ?? [],
@@ -107,9 +109,18 @@ export async function recordQuestionResult(
 ): Promise<ProgressState> {
   const current = await loadProgress();
   const mistakes = new Set(current.mistakeIds);
-  if (!firstAttemptCorrect && !skipped) {
+  const existing = current.questionResults[questionId];
+
+  // A retry within the same question never changes the first-attempt result.
+  const effectiveFirstAttemptCorrect =
+    attemptsUsed > 1 && existing ? existing.firstAttemptCorrect : firstAttemptCorrect;
+
+  if (!effectiveFirstAttemptCorrect || skipped) {
     mistakes.add(questionId);
+  } else if (attemptsUsed === 1 && !skipped) {
+    mistakes.delete(questionId);
   }
+
   const next: ProgressState = {
     ...current,
     lastActiveQuestionId: questionId,
@@ -117,10 +128,46 @@ export async function recordQuestionResult(
     questionResults: {
       ...current.questionResults,
       [questionId]: {
-        firstAttemptCorrect,
+        firstAttemptCorrect: effectiveFirstAttemptCorrect,
         attemptsUsed,
         skipped,
         lastSeenAt: new Date().toISOString(),
+      },
+    },
+  };
+  await saveProgress(next);
+  return next;
+}
+
+/**
+ * Practice-only helper: removes a question from the "Practise these again" list
+ * WITHOUT modifying the saved first-attempt score or questionResults.
+ */
+export async function removePracticeMistake(questionId: string): Promise<ProgressState> {
+  const current = await loadProgress();
+  const nextMistakes = current.mistakeIds.filter((id) => id !== questionId);
+  const next: ProgressState = {
+    ...current,
+    mistakeIds: nextMistakes,
+  };
+  await saveProgress(next);
+  return next;
+}
+
+export async function saveLessonScore(
+  lessonId: string,
+  firstTryCorrect: number,
+  total: number
+): Promise<ProgressState> {
+  const current = await loadProgress();
+  const next: ProgressState = {
+    ...current,
+    lessonScores: {
+      ...(current.lessonScores ?? {}),
+      [lessonId]: {
+        firstTryCorrect,
+        total,
+        completedAt: new Date().toISOString(),
       },
     },
   };
