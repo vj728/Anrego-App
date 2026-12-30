@@ -37,6 +37,18 @@ export function normalizeSentence(input: string): string {
   return tokens.join(' ');
 }
 
+function isMissingOnlySingleA(expectedTokens: string[], spokenTokens: string[]): boolean {
+  if (expectedTokens.length !== spokenTokens.length + 1) return false;
+  for (let i = 0; i < expectedTokens.length; i += 1) {
+    if (expectedTokens[i] !== 'a') continue;
+    const withoutA = [...expectedTokens.slice(0, i), ...expectedTokens.slice(i + 1)];
+    if (withoutA.every((token, idx) => token === spokenTokens[idx])) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Grades ONLY the top transcript against the question's strict accepted allowlist.
  * Alternatives are logged separately and are never used to turn a wrong top transcript green.
@@ -74,6 +86,23 @@ export function gradeSpokenAnswer(
             messageHi: rule.messageHi,
           };
         }
+      }
+    }
+  }
+
+  if (normalizedTop.length > 0) {
+    const spokenTokens = normalizedTop.split(' ');
+    for (const candidate of acceptedAnswers) {
+      const expectedTokens = normalizeSentence(candidate).split(' ');
+      if (isMissingOnlySingleA(expectedTokens, spokenTokens)) {
+        return {
+          grade: 'red',
+          normalizedTop,
+          matchedAnswer: null,
+          feedbackCode: 'missing_a',
+          messageEn: "Almost! Add 'a'.",
+          messageHi: "लगभग सही! 'a' जोड़ें।",
+        };
       }
     }
   }

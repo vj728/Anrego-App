@@ -98,7 +98,7 @@ export interface MatchResult {
   grade: Exclude<AppGrade, 'none'>;
   normalizedTop: string;
   matchedAnswer: string | null;
-  feedbackCode: 'exact_match' | 'missing_not' | 'mismatch';
+  feedbackCode: 'exact_match' | 'missing_not' | 'missing_a' | 'mismatch';
   messageEn: string;
   messageHi: string;
 }

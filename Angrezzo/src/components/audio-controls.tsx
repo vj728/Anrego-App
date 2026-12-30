@@ -410,7 +410,7 @@ export function FeedbackSpeakerButton({
 }: {
   active: boolean;
   onPress: () => void;
-  tone?: 'success' | 'danger';
+  tone?: 'success' | 'danger' | 'warning';
   accessibilityLabel?: string;
 }) {
   const pulse = useRef(new Animated.Value(0)).current;
@@ -445,9 +445,22 @@ export function FeedbackSpeakerButton({
     };
   }, [active, pulse]);
 
-  const bgColor = tone === 'success' ? (active ? '#6EE7B7' : '#A7F3D0') : active ? '#FCA5A5' : '#FECACA';
-  const iconColor = tone === 'success' ? '#047857' : '#B91C1C';
-  const ringColor = tone === 'success' ? '#10B981' : '#EF4444';
+  const bgColor =
+    tone === 'success'
+      ? active
+        ? '#6EE7B7'
+        : '#A7F3D0'
+      : tone === 'warning'
+        ? active
+          ? '#FCD34D'
+          : '#FDE68A'
+        : active
+          ? '#FCA5A5'
+          : '#FECACA';
+  const iconColor =
+    tone === 'success' ? '#047857' : tone === 'warning' ? '#B45309' : '#B91C1C';
+  const ringColor =
+    tone === 'success' ? '#10B981' : tone === 'warning' ? '#F59E0B' : '#EF4444';
 
   const ringScale = pulse.interpolate({
     inputRange: [0, 1],

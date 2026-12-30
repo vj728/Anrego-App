@@ -358,6 +358,7 @@ export default function SayScreen() {
   const [showHint, setShowHint] = useState(false);
   const [interimText, setInterimText] = useState('');
   const [heardText, setHeardText] = useState('');
+  const [isMissingA, setIsMissingA] = useState(false);
   const [notice, setNotice] = useState<{ en: string; hi: string } | null>(null);
   const [consecutiveNonSpeech, setConsecutiveNonSpeech] = useState(0);
 
@@ -585,6 +586,7 @@ export default function SayScreen() {
       const isCorrect = result.grade === 'green';
 
       setHeardText(topTranscript);
+      setIsMissingA(!isCorrect && result.feedbackCode === 'missing_a');
 
       // Score counts the first attempt only.
       if (currentAttempt === 1) {
@@ -827,6 +829,7 @@ export default function SayScreen() {
     stopAllMedia();
     hideSheet();
     setHeardText('');
+    setIsMissingA(false);
     setInterimText('');
     setNotice(null);
     setAttempt(2);
@@ -847,6 +850,7 @@ export default function SayScreen() {
       firstAttemptCorrectRef.current = null;
       setShowHint(false);
       setHeardText('');
+      setIsMissingA(false);
       setInterimText('');
       setNotice(null);
       if (skipped) {
@@ -1514,19 +1518,19 @@ export default function SayScreen() {
         </Reanimated.View>
       ) : null}
 
-      {/* Soft-coral slide-up Wrong sheet */}
+      {/* Soft-coral (or warm amber for missing "a") slide-up Wrong sheet */}
       {isWrong ? (
         <Reanimated.View
           style={[
             {
-              backgroundColor: '#FEF2F2',
+              backgroundColor: isMissingA ? '#FFFBEB' : '#FEF2F2',
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               borderTopWidth: 1.5,
-              borderColor: '#FCA5A5',
+              borderColor: isMissingA ? '#FCD34D' : '#FCA5A5',
               paddingHorizontal: 22,
               paddingTop: 18,
-              shadowColor: '#B91C1C',
+              shadowColor: isMissingA ? '#B45309' : '#B91C1C',
               shadowOffset: { width: 0, height: -4 },
               shadowOpacity: 0.08,
               shadowRadius: 12,
@@ -1545,40 +1549,103 @@ export default function SayScreen() {
               }}
             >
               <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7 }}>
-                  <View style={{ marginTop: 3 }}>
-                    <CrossIcon color="#B91C1C" />
-                  </View>
-                  <Text
-                    style={{
-                      flex: 1,
-                      fontFamily: 'Outfit_700Bold',
-                      fontSize: 19,
-                      lineHeight: 24,
-                      color: '#B91C1C',
-                    }}
-                  >
-                    You said: {heardText}
-                  </Text>
-                </View>
+                {isMissingA ? (
+                  <>
+                    <Text
+                      style={{
+                        fontFamily: 'Outfit_700Bold',
+                        fontSize: 20,
+                        lineHeight: 25,
+                        color: '#B45309',
+                      }}
+                    >
+                      Almost! Add &lsquo;a&rsquo;.
+                    </Text>
 
-                <Text
-                  style={{
-                    marginTop: 6,
-                    fontFamily: 'Inter_500Medium',
-                    fontSize: 15,
-                    lineHeight: 22,
-                    color: '#181A1F',
-                  }}
-                >
-                  Correct: <Text style={{ fontFamily: 'Outfit_700Bold' }}>{currentItem.expected}</Text>
-                </Text>
+                    <Text
+                      style={{
+                        marginTop: 5,
+                        fontFamily: 'Inter_500Medium',
+                        fontSize: 15,
+                        lineHeight: 21,
+                        color: '#5C626E',
+                      }}
+                    >
+                      You said: {heardText}
+                    </Text>
+
+                    <Text
+                      style={{
+                        marginTop: 3,
+                        fontFamily: 'Inter_500Medium',
+                        fontSize: 15.5,
+                        lineHeight: 23,
+                        color: '#181A1F',
+                      }}
+                    >
+                      Correct:{' '}
+                      {currentItem.expected.split(/(\ba\b)/i).map((part, idx) =>
+                        part.toLowerCase() === 'a' ? (
+                          <Text
+                            key={idx}
+                            style={{
+                              fontFamily: 'Outfit_700Bold',
+                              color: '#92400E',
+                              backgroundColor: '#FDE68A',
+                              textDecorationLine: 'underline',
+                            }}
+                          >
+                            {part}
+                          </Text>
+                        ) : (
+                          <Text key={idx} style={{ fontFamily: 'Outfit_700Bold' }}>
+                            {part}
+                          </Text>
+                        )
+                      )}
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7 }}>
+                      <View style={{ marginTop: 3 }}>
+                        <CrossIcon color="#B91C1C" />
+                      </View>
+                      <Text
+                        style={{
+                          flex: 1,
+                          fontFamily: 'Outfit_700Bold',
+                          fontSize: 19,
+                          lineHeight: 24,
+                          color: '#B91C1C',
+                        }}
+                      >
+                        You said: {heardText}
+                      </Text>
+                    </View>
+
+                    <Text
+                      style={{
+                        marginTop: 6,
+                        fontFamily: 'Inter_500Medium',
+                        fontSize: 15,
+                        lineHeight: 22,
+                        color: '#181A1F',
+                      }}
+                    >
+                      Correct:{' '}
+                      <Text style={{ fontFamily: 'Outfit_700Bold' }}>
+                        {currentItem.expected}
+                      </Text>
+                    </Text>
+                  </>
+                )}
               </View>
 
               <FeedbackSpeakerButton
                 active={playbackMode === 'answer_normal'}
                 onPress={() => handleToggleAnswerSpeaker(false)}
-                tone="danger"
+                tone={isMissingA ? 'warning' : 'danger'}
                 accessibilityLabel={`Play correct sentence: ${currentItem.expected}`}
               />
             </View>
