@@ -54,7 +54,8 @@
             "com.google.android.as"
           ]
         }
-      ]
+      ],
+      "./plugins/withCmake331.js"
     ],
     "experiments": {
       "typedRoutes": true,
