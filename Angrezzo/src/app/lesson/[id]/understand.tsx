@@ -530,7 +530,8 @@ export default function UnderstandScreen() {
                 borderWidth: 1,
                 borderColor: '#ECEEF2',
                 paddingHorizontal: 22,
-                paddingVertical: 22,
+                paddingVertical: 24,
+                alignItems: 'center',
                 shadowColor: '#181A1F',
                 shadowOffset: { width: 0, height: 4 },
                 shadowOpacity: 0.06,
@@ -538,49 +539,43 @@ export default function UnderstandScreen() {
                 elevation: 3,
               }}
             >
-              <Text
+              <View
                 style={{
-                  fontFamily: 'Outfit_700Bold',
-                  fontSize: 21,
-                  lineHeight: 29,
-                  letterSpacing: -0.3,
-                  color: '#181A1F',
+                  backgroundColor: '#EEF2FF',
+                  borderWidth: 1,
+                  borderColor: '#C7D2FE',
+                  borderRadius: 14,
+                  paddingHorizontal: 22,
+                  paddingVertical: 8,
                 }}
               >
-                Today we learn &ldquo;This is&rdquo;. Want to talk about one thing near you? Say{' '}
                 <Text
                   style={{
+                    fontFamily: 'Outfit_700Bold',
+                    fontSize: 34,
+                    lineHeight: 40,
+                    letterSpacing: -0.5,
                     color: '#4338CA',
-                    backgroundColor: '#EEF2FF',
                   }}
                 >
                   This
                 </Text>
-                .
-              </Text>
+              </View>
               <Text
                 style={{
-                  marginTop: 10,
-                  marginBottom: 18,
+                  marginTop: 14,
+                  marginBottom: 20,
                   fontFamily: 'NotoSansDevanagari_500Medium',
-                  fontSize: 15,
-                  lineHeight: 25,
-                  color: '#5C626E',
+                  fontSize: 16,
+                  lineHeight: 26,
+                  color: '#374151',
+                  textAlign: 'center',
                 }}
               >
-                आज हम &ldquo;This is&rdquo; सीखेंगे। पास की एक चीज़ के बारे में बताना हो, तो{' '}
-                <Text
-                  style={{
-                    fontFamily: 'Outfit_700Bold',
-                    color: '#4338CA',
-                    backgroundColor: '#EEF2FF',
-                  }}
-                >
-                  This
-                </Text>{' '}
-                बोलिए।
+                आज हम &ldquo;This is&rdquo; सीखेंगे। पास की एक चीज़ के बारे में बताना हो, तो This बोलिए।
               </Text>
               <ListenButton
+                centered
                 active={activeAudio?.source === 'screen1'}
                 onPress={handleToggleScreen1}
               />
