@@ -242,7 +242,13 @@ const ANSWER_ITEMS: readonly AnswerItem[] = [
     questionText: 'Is this a bed?',
     questionClipId: 'day-01-s4-q-08',
     expected: 'No, this is not a bed. This is a table.',
-    accept: makeNoAccept('bed', 'table'),
+    accept: Array.from(
+      new Set([
+        ...makeNoAccept('bed', 'table'),
+        // Android en-IN frequently transcribes "bed" as "bad".
+        ...makeNoAccept('bad', 'table'),
+      ])
+    ),
     meaningMatchRules: makeUseNotRules('table'),
     answerClipId: 'day-01-s4-a-08',
     hintHi: 'नहीं, यह बिस्तर नहीं है। यह एक मेज़ है।',

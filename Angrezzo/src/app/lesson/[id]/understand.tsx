@@ -33,14 +33,26 @@ const TOTAL_PAGES = 4;
 const AUTO_PLAY_DELAY_MS = 500;
 
 const SCREEN_1_AUDIO: SpeechClip = {
-  id: 'day-01-s1-why',
-  text: 'पास की चीज़ के बारे में बताना है? This बोलिए।',
+  id: 'day-01-s1-intro',
+  text: 'आज हम "This is" सीखेंगे। पास की एक चीज़ के बारे में बताना हो, तो "This" बोलिए।',
   locale: 'hi-IN',
 };
 
 const SCREEN_2_AUDIO: SpeechClip = {
   id: 'day-01-s2-when',
   text: 'This मतलब एक चीज़, आपके पास।',
+  locale: 'hi-IN',
+};
+
+const EX_INTRO_AUDIO: SpeechClip = {
+  id: 'day-01-s1-ex-intro',
+  text: 'अब कुछ उदाहरण सुनिए।',
+  locale: 'hi-IN',
+};
+
+const FORMS_INTRO_AUDIO: SpeechClip = {
+  id: 'day-01-s1-forms-intro',
+  text: 'एक ही वाक्य को हम तीन तरीके से बोल सकते हैं — हाँ, ना, और सवाल।',
   locale: 'hi-IN',
 };
 
@@ -173,14 +185,21 @@ export default function UnderstandScreen() {
   const playScreen3Sequence = useCallback(() => {
     clearAutoPlayTimer();
     autoPlayedPagesRef.current.add(2);
-    const clips: SpeechClip[] = EXAMPLE_CARDS.map((card) => ({
-      id: card.clipId,
-      text: card.text,
-      locale: 'en-IN',
-    }));
+    const clips: SpeechClip[] = [
+      EX_INTRO_AUDIO,
+      ...EXAMPLE_CARDS.map((card) => ({
+        id: card.clipId,
+        text: card.text,
+        locale: 'en-IN' as const,
+      })),
+    ];
     speakSequence(clips, {
       onItemStart: (index) => {
-        const row = EXAMPLE_CARDS[index];
+        if (index === 0) {
+          setActiveAudio({ source: 'screen3-all', activeRowKey: '__intro__' });
+          return;
+        }
+        const row = EXAMPLE_CARDS[index - 1];
         if (!row) return;
         setActiveAudio({ source: 'screen3-all', activeRowKey: row.key });
       },
@@ -193,14 +212,21 @@ export default function UnderstandScreen() {
   const playScreen4Sequence = useCallback(() => {
     clearAutoPlayTimer();
     autoPlayedPagesRef.current.add(3);
-    const clips: SpeechClip[] = THREE_FORM_CARDS.map((card) => ({
-      id: card.clipId,
-      text: card.text,
-      locale: 'en-IN',
-    }));
+    const clips: SpeechClip[] = [
+      FORMS_INTRO_AUDIO,
+      ...THREE_FORM_CARDS.map((card) => ({
+        id: card.clipId,
+        text: card.text,
+        locale: 'en-IN' as const,
+      })),
+    ];
     speakSequence(clips, {
       onItemStart: (index) => {
-        const row = THREE_FORM_CARDS[index];
+        if (index === 0) {
+          setActiveAudio({ source: 'screen4-all', activeRowKey: '__intro__' });
+          return;
+        }
+        const row = THREE_FORM_CARDS[index - 1];
         if (!row) return;
         setActiveAudio({ source: 'screen4-all', activeRowKey: row.key });
       },
@@ -516,12 +542,21 @@ export default function UnderstandScreen() {
                 style={{
                   fontFamily: 'Outfit_700Bold',
                   fontSize: 21,
-                  lineHeight: 28,
+                  lineHeight: 29,
                   letterSpacing: -0.3,
                   color: '#181A1F',
                 }}
               >
-                Want to talk about a thing near you? Say this.
+                Today we learn &ldquo;This is&rdquo;. Want to talk about one thing near you? Say{' '}
+                <Text
+                  style={{
+                    color: '#4338CA',
+                    backgroundColor: '#EEF2FF',
+                  }}
+                >
+                  This
+                </Text>
+                .
               </Text>
               <Text
                 style={{
@@ -529,11 +564,21 @@ export default function UnderstandScreen() {
                   marginBottom: 18,
                   fontFamily: 'NotoSansDevanagari_500Medium',
                   fontSize: 15,
-                  lineHeight: 24,
+                  lineHeight: 25,
                   color: '#5C626E',
                 }}
               >
-                पास की चीज़ के बारे में बताना है? this बोलिए।
+                आज हम &ldquo;This is&rdquo; सीखेंगे। पास की एक चीज़ के बारे में बताना हो, तो{' '}
+                <Text
+                  style={{
+                    fontFamily: 'Outfit_700Bold',
+                    color: '#4338CA',
+                    backgroundColor: '#EEF2FF',
+                  }}
+                >
+                  This
+                </Text>{' '}
+                बोलिए।
               </Text>
               <ListenButton
                 active={activeAudio?.source === 'screen1'}
@@ -617,6 +662,32 @@ export default function UnderstandScreen() {
               justifyContent: 'center',
             }}
           >
+            <View style={{ alignItems: 'center', marginBottom: 16 }}>
+              <Text
+                style={{
+                  fontFamily: 'NotoSansDevanagari_500Medium',
+                  fontSize: 15,
+                  lineHeight: 22,
+                  color: '#4338CA',
+                  textAlign: 'center',
+                }}
+              >
+                अब कुछ उदाहरण सुनिए
+              </Text>
+              <Text
+                style={{
+                  marginTop: 2,
+                  fontFamily: 'Outfit_700Bold',
+                  fontSize: 21,
+                  lineHeight: 27,
+                  color: '#181A1F',
+                  textAlign: 'center',
+                }}
+              >
+                Examples
+              </Text>
+            </View>
+
             <View style={{ gap: 14 }}>
               {EXAMPLE_CARDS.map((card) => {
                 const isSpeaking =
@@ -690,10 +761,24 @@ export default function UnderstandScreen() {
               justifyContent: 'center',
             }}
           >
-            <View style={{ alignItems: 'center', marginBottom: 22 }}>
+            <View style={{ alignItems: 'center', marginBottom: 10 }}>
+              <Text
+                style={{
+                  fontFamily: 'NotoSansDevanagari_500Medium',
+                  fontSize: 14.5,
+                  lineHeight: 22,
+                  color: '#4338CA',
+                  textAlign: 'center',
+                }}
+              >
+                एक ही वाक्य — 3 तरीके (हाँ, ना, सवाल)
+              </Text>
+            </View>
+
+            <View style={{ alignItems: 'center', marginBottom: 18 }}>
               <Image
                 source={DOG_PUPPY}
-                style={{ width: 176, height: 176 }}
+                style={{ width: 168, height: 168 }}
                 contentFit="contain"
                 cachePolicy="memory-disk"
                 priority="high"

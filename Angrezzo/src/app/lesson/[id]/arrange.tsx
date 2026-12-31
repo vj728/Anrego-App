@@ -44,7 +44,11 @@ const CAT_IMG = require('../../../../assets/images/lesson/cat.webp');
 const PEN_IMG = require('../../../../assets/images/lesson/pen.webp');
 
 const RIGHT_SENTENCE_DELAY_MS = 300;
+const INTRO_AUTO_PLAY_DELAY_MS = 450;
 const TILE_LAYOUT_SPRING = LinearTransition.springify().damping(18).stiffness(190);
+
+const ARRANGE_INTRO_TEXT = 'सही वाक्य बनाने के लिए शब्दों को सही क्रम में दबाइए।';
+const ARRANGE_INTRO_CLIP_ID = 'day-01-arr-intro';
 
 interface ArrangeItem {
   id: string;
@@ -244,6 +248,8 @@ export default function ArrangeScreen() {
 
   const firstAttemptCorrectRef = useRef<boolean | null>(null);
   const rightVoiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const introTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const introPlayedRef = useRef(false);
 
   // Reanimated shared values for smooth answer shake & bottom feedback sheet slide-up
   const shakeX = useSharedValue(0);
@@ -271,6 +277,10 @@ export default function ArrangeScreen() {
     if (rightVoiceTimerRef.current !== null) {
       clearTimeout(rightVoiceTimerRef.current);
       rightVoiceTimerRef.current = null;
+    }
+    if (introTimerRef.current !== null) {
+      clearTimeout(introTimerRef.current);
+      introTimerRef.current = null;
     }
   }, []);
 
@@ -347,6 +357,31 @@ export default function ArrangeScreen() {
     }, [stopAllAudio])
   );
 
+  // Auto-play the short Hindi instruction once on Q1 in normal mode.
+  useEffect(() => {
+    if (isPractice || questionIndex !== 0 || introPlayedRef.current) {
+      return;
+    }
+    introTimerRef.current = setTimeout(() => {
+      introTimerRef.current = null;
+      if (introPlayedRef.current) return;
+      introPlayedRef.current = true;
+      speakText(
+        ARRANGE_INTRO_TEXT,
+        'hi-IN',
+        false,
+        undefined,
+        ARRANGE_INTRO_CLIP_ID
+      );
+    }, INTRO_AUTO_PLAY_DELAY_MS);
+    return () => {
+      if (introTimerRef.current !== null) {
+        clearTimeout(introTimerRef.current);
+        introTimerRef.current = null;
+      }
+    };
+  }, [isPractice, questionIndex]);
+
   useEffect(() => {
     return () => {
       clearRightTimer();
@@ -358,6 +393,12 @@ export default function ArrangeScreen() {
   const handleSelectBankTile = (bankIdx: number) => {
     if (isLocked) return;
     if (selectedIndices.includes(bankIdx)) return;
+
+    if (introTimerRef.current !== null) {
+      clearTimeout(introTimerRef.current);
+      introTimerRef.current = null;
+    }
+    introPlayedRef.current = true;
 
     const word = bankTiles[bankIdx];
     setSelectedIndices((prev) => [...prev, bankIdx]);
@@ -583,6 +624,21 @@ export default function ArrangeScreen() {
               • {currentItem.labelHi}
             </Text>
           </View>
+
+          {!isPractice && questionIndex === 0 ? (
+            <Text
+              style={{
+                marginTop: 8,
+                fontFamily: 'NotoSansDevanagari_500Medium',
+                fontSize: 14,
+                lineHeight: 20,
+                color: '#5C626E',
+                textAlign: 'center',
+              }}
+            >
+              {ARRANGE_INTRO_TEXT}
+            </Text>
+          ) : null}
         </View>
 
         {/* Flat cartoon illustration */}
