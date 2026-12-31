@@ -3,6 +3,8 @@ import { useRouter } from 'expo-router';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { playUiNext } from '../speech/feedback';
+
 const PERSONS_SOURCE = require('../../assets/images/wel-screen-persons-2.webp');
 
 export default function WelcomeIntroScreen() {
@@ -62,7 +64,10 @@ export default function WelcomeIntroScreen() {
 
         {/* Primary CTA button */}
         <TouchableOpacity
-          onPress={() => router.push('/onboarding-goal')}
+          onPress={() => {
+            playUiNext();
+            router.push('/onboarding-goal');
+          }}
           activeOpacity={0.88}
           accessibilityRole="button"
           accessibilityLabel="Next"

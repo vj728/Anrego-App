@@ -15,21 +15,33 @@ const FX_CLIPS = {
   right: require('../../assets/audio/fx/right.mp3'),
   wrong: require('../../assets/audio/fx/wrong.mp3'),
   sessionDone: require('../../assets/audio/fx/session-done.mp3'),
+  uiSelect: require('../../assets/audio/fx/ui-select.mp3'),
+  uiNext: require('../../assets/audio/fx/ui-next.mp3'),
+  uiTick: require('../../assets/audio/fx/ui-tick.mp3'),
+  uiBell: require('../../assets/audio/fx/ui-bell.mp3'),
 } as const;
 
-const FULL_SFX_VOLUME = 0.85;
-const DUCKED_SFX_VOLUME = 0.255; // ~30% of full SFX volume while voice speech plays
+const FULL_SFX_VOLUME = 1.0;
+const DUCKED_SFX_VOLUME = 0.3; // ~30% of full SFX volume while voice speech plays
 const DUCK_RESTORE_DELAY_MS = 200;
+const MAX_CONCURRENT_SFX = 4;
+const SFX_SAFETY_RELEASE_MS = 2500;
+
+interface ActiveSfxEntry {
+  player: AudioPlayer;
+  sub: { remove: () => void } | null;
+  timer: ReturnType<typeof setTimeout> | null;
+}
 
 let soundEnabled = true;
 let hydrated = false;
+let audioModeConfigured = false;
 let tileInToggle = false;
 let tileOutToggle = false;
 let isDucked = false;
 let duckRestoreTimer: ReturnType<typeof setTimeout> | null = null;
 
-let activeSfxPlayer: AudioPlayer | null = null;
-let activeSfxSub: { remove: () => void } | null = null;
+const activeEntries = new Set<ActiveSfxEntry>();
 let cachedExpoAudio: ExpoAudioModule | null | undefined;
 let cachedHaptics: ExpoHapticsModule | null | undefined;
 
@@ -46,6 +58,23 @@ function getExpoAudio(): ExpoAudioModule | null {
   } catch {
     cachedExpoAudio = null;
     return null;
+  }
+}
+
+function ensureSfxAudioMode(expoAudio: ExpoAudioModule): void {
+  if (audioModeConfigured) return;
+  audioModeConfigured = true;
+  try {
+    void expoAudio
+      .setAudioModeAsync({
+        playsInSilentMode: true,
+        shouldPlayInBackground: false,
+      })
+      .catch(() => {
+        audioModeConfigured = false;
+      });
+  } catch {
+    audioModeConfigured = false;
   }
 }
 
@@ -69,46 +98,56 @@ function getHaptics(): ExpoHapticsModule | null {
   }
 }
 
-function releaseActiveSfx(deferRelease = false): void {
-  const sub = activeSfxSub;
-  const player = activeSfxPlayer;
-  activeSfxSub = null;
-  activeSfxPlayer = null;
+function releaseEntry(entry: ActiveSfxEntry, deferRelease = false): void {
+  if (!activeEntries.delete(entry)) return;
 
-  if (sub) {
+  if (entry.timer !== null) {
+    clearTimeout(entry.timer);
+    entry.timer = null;
+  }
+  if (entry.sub) {
+    const sub = entry.sub;
+    entry.sub = null;
     try {
       sub.remove();
     } catch {
       // Ignore cleanup errors.
     }
   }
-  if (player) {
+  const player = entry.player;
+  try {
+    player.pause();
+  } catch {
+    // Ignore cleanup errors.
+  }
+  const doRelease = () => {
     try {
-      player.pause();
+      player.release();
     } catch {
       // Ignore cleanup errors.
     }
-    const doRelease = () => {
-      try {
-        player.release();
-      } catch {
-        // Ignore cleanup errors.
-      }
-    };
-    if (deferRelease) {
-      setTimeout(doRelease, 0);
-    } else {
-      doRelease();
-    }
+  };
+  if (deferRelease) {
+    setTimeout(doRelease, 0);
+  } else {
+    doRelease();
+  }
+}
+
+function releaseAllSfx(deferRelease = false): void {
+  const entries = Array.from(activeEntries);
+  for (const entry of entries) {
+    releaseEntry(entry, deferRelease);
   }
 }
 
 function applySfxVolume(vol: number): void {
-  if (!activeSfxPlayer) return;
-  try {
-    activeSfxPlayer.volume = vol;
-  } catch {
-    // Ignore if runtime doesn't support live volume updates.
+  for (const entry of activeEntries) {
+    try {
+      entry.player.volume = vol;
+    } catch {
+      // Ignore if runtime doesn't support live volume updates.
+    }
   }
 }
 
@@ -153,11 +192,11 @@ export function setSoundAndHapticsEnabled(enabled: boolean): void {
   hydrated = true;
   soundEnabled = enabled;
   if (!enabled) {
-    releaseActiveSfx(false);
+    releaseAllSfx(false);
   }
 }
 
-function playFx(source: number): void {
+function playFx(source: number, volumeScale = 1): void {
   if (!hydrated) {
     void hydrateSoundAndHaptics();
   }
@@ -166,29 +205,45 @@ function playFx(source: number): void {
   const expoAudio = getExpoAudio();
   if (!expoAudio) return;
 
-  releaseActiveSfx(false);
+  ensureSfxAudioMode(expoAudio);
+
+  while (activeEntries.size >= MAX_CONCURRENT_SFX) {
+    const oldest = activeEntries.values().next().value;
+    if (!oldest) break;
+    releaseEntry(oldest, false);
+  }
 
   try {
     const player = expoAudio.createAudioPlayer(source);
-    activeSfxPlayer = player;
+    const entry: ActiveSfxEntry = { player, sub: null, timer: null };
+    activeEntries.add(entry);
+
     try {
-      player.volume = isDucked ? DUCKED_SFX_VOLUME : FULL_SFX_VOLUME;
+      const baseVol = isDucked ? DUCKED_SFX_VOLUME : FULL_SFX_VOLUME;
+      player.volume = Math.max(0, Math.min(1, baseVol * volumeScale));
     } catch {
       // Ignore if volume property is unsupported.
     }
 
     let finished = false;
-    activeSfxSub = player.addListener('playbackStatusUpdate', (status: AudioStatus) => {
+    entry.sub = player.addListener('playbackStatusUpdate', (status: AudioStatus) => {
       if (finished) return;
       if (status.didJustFinish) {
         finished = true;
-        releaseActiveSfx(true);
+        releaseEntry(entry, true);
       }
     });
 
+    entry.timer = setTimeout(() => {
+      if (!finished) {
+        finished = true;
+        releaseEntry(entry, true);
+      }
+    }, SFX_SAFETY_RELEASE_MS);
+
     player.play();
   } catch {
-    releaseActiveSfx(false);
+    // Ignore playback errors cleanly on unsupported runtimes.
   }
 }
 
@@ -262,6 +317,31 @@ export function playSessionDoneSfx(): void {
   triggerNotificationHaptic('success');
 }
 
+export function playUiSelect(): void {
+  playFx(FX_CLIPS.uiSelect, 0.88);
+  triggerLightHaptic();
+}
+
+export function playUiNext(): void {
+  playFx(FX_CLIPS.uiNext, 0.95);
+  triggerLightHaptic();
+}
+
+export function playUiTick(): void {
+  playFx(FX_CLIPS.uiTick, 0.82);
+  triggerLightHaptic();
+}
+
+export function playUiBell(): void {
+  if (duckRestoreTimer !== null) {
+    clearTimeout(duckRestoreTimer);
+    duckRestoreTimer = null;
+  }
+  isDucked = false;
+  playFx(FX_CLIPS.uiBell, 0.95);
+  triggerNotificationHaptic('success');
+}
+
 export function stopSfx(): void {
-  releaseActiveSfx(false);
+  releaseAllSfx(false);
 }

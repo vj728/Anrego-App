@@ -3,6 +3,8 @@ import { useRouter } from 'expo-router';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { playUiNext } from '../speech/feedback';
+
 const LOGO_SOURCE = require('../../assets/images/logo.webp');
 const PERSONS_SOURCE = require('../../assets/images/wel-screen-persons-2.webp');
 
@@ -66,7 +68,10 @@ export default function WelcomeScreen() {
 
         {/* Primary CTA button */}
         <TouchableOpacity
-          onPress={() => router.push('/welcome-2')}
+          onPress={() => {
+            playUiNext();
+            router.push('/welcome-2');
+          }}
           activeOpacity={0.88}
           accessibilityRole="button"
           accessibilityLabel="Get Started"
