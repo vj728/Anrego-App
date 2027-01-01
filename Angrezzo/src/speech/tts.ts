@@ -105,6 +105,8 @@ const RECORDED_CLIPS: Record<string, number> = {
   'day-01-s4-a-10': require('../../assets/audio/day-01/day-01-s4-a-10.mp3'),
   'day-01-s1-intro': require('../../assets/audio/day-01/day-01-s1-intro.mp3'),
   'day-01-s1-ex-intro': require('../../assets/audio/day-01/day-01-s1-ex-intro.mp3'),
+  'day-01-s1-neg-intro': require('../../assets/audio/day-01/day-01-s1-neg-intro.mp3'),
+  'day-01-s1-q-intro': require('../../assets/audio/day-01/day-01-s1-q-intro.mp3'),
   'day-01-s1-forms-intro': require('../../assets/audio/day-01/day-01-s1-forms-intro.mp3'),
   'day-01-arr-intro': require('../../assets/audio/day-01/day-01-arr-intro.mp3'),
 };
