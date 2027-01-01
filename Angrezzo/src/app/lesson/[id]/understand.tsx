@@ -29,7 +29,7 @@ const HAND_BOOK = require('../../../../assets/images/lesson/hand-book.webp');
 const HAND_PEN = require('../../../../assets/images/lesson/hand-pen.webp');
 const HAND_CUP = require('../../../../assets/images/lesson/hand-cup.webp');
 
-const TOTAL_PAGES = 4;
+const TOTAL_PAGES = 5;
 const AUTO_PLAY_DELAY_MS = 500;
 
 const SCREEN_1_AUDIO: SpeechClip = {
@@ -38,16 +38,22 @@ const SCREEN_1_AUDIO: SpeechClip = {
   locale: 'hi-IN',
 };
 
-const SCREEN_2_AUDIO: SpeechClip = {
-  id: 'day-01-s2-when',
-  text: 'This मतलब एक चीज़, आपके पास।',
-  locale: 'hi-IN',
-};
-
 const EX_INTRO_AUDIO: SpeechClip = {
   id: 'day-01-s1-ex-intro',
   text: 'अब कुछ उदाहरण सुनिए।',
   locale: 'hi-IN',
+};
+
+const NEG_AUDIO: SpeechClip = {
+  id: 'day-01-form-neg',
+  text: 'This is not a cat.',
+  locale: 'en-IN',
+};
+
+const QUESTION_AUDIO: SpeechClip = {
+  id: 'day-01-form-q',
+  text: 'Is this a dog?',
+  locale: 'en-IN',
 };
 
 const FORMS_INTRO_AUDIO: SpeechClip = {
@@ -66,20 +72,29 @@ const THREE_FORM_CARDS = [
   {
     key: 'form-pos',
     clipId: 'day-01-form-pos',
-    labelHi: 'हाँ वाला वाक्य:',
+    badge: 'हाँ • POSITIVE',
+    badgeBg: '#D1FAE5',
+    badgeColor: '#065F46',
     text: 'This is a dog.',
+    highlight: 'pos' as const,
   },
   {
     key: 'form-neg',
     clipId: 'day-01-form-neg',
-    labelHi: 'ना वाला वाक्य:',
+    badge: 'ना • NEGATIVE',
+    badgeBg: '#FEE2E2',
+    badgeColor: '#991B1B',
     text: 'This is not a cat.',
+    highlight: 'neg' as const,
   },
   {
     key: 'form-q',
     clipId: 'day-01-form-q',
-    labelHi: 'सवाल:',
+    badge: 'सवाल • QUESTION',
+    badgeBg: '#FEF3C7',
+    badgeColor: '#92400E',
     text: 'Is this a dog?',
+    highlight: 'q' as const,
   },
 ] as const;
 
@@ -88,11 +103,12 @@ const THREE_FORM_CARDS = [
  */
 type ActiveAudio =
   | { source: 'screen1' }
-  | { source: 'screen2' }
-  | { source: 'screen3-all'; activeRowKey: string }
-  | { source: 'screen3-row'; activeRowKey: string }
-  | { source: 'screen4-all'; activeRowKey: string }
-  | { source: 'screen4-row'; activeRowKey: string }
+  | { source: 'screen2-all'; activeRowKey: string }
+  | { source: 'screen2-row'; activeRowKey: string }
+  | { source: 'screen3-neg' }
+  | { source: 'screen4-q' }
+  | { source: 'screen5-all'; activeRowKey: string }
+  | { source: 'screen5-row'; activeRowKey: string }
   | null;
 
 function BackArrowIcon() {
@@ -167,24 +183,9 @@ export default function UnderstandScreen() {
     );
   }, [clearAutoPlayTimer]);
 
-  const playScreen2 = useCallback(() => {
+  const playScreen2Sequence = useCallback(() => {
     clearAutoPlayTimer();
     autoPlayedPagesRef.current.add(1);
-    setActiveAudio({ source: 'screen2' });
-    speakText(
-      SCREEN_2_AUDIO.text,
-      SCREEN_2_AUDIO.locale,
-      false,
-      () => {
-        setActiveAudio((prev) => (prev?.source === 'screen2' ? null : prev));
-      },
-      SCREEN_2_AUDIO.id
-    );
-  }, [clearAutoPlayTimer]);
-
-  const playScreen3Sequence = useCallback(() => {
-    clearAutoPlayTimer();
-    autoPlayedPagesRef.current.add(2);
     const clips: SpeechClip[] = [
       EX_INTRO_AUDIO,
       ...EXAMPLE_CARDS.map((card) => ({
@@ -196,22 +197,52 @@ export default function UnderstandScreen() {
     speakSequence(clips, {
       onItemStart: (index) => {
         if (index === 0) {
-          setActiveAudio({ source: 'screen3-all', activeRowKey: '__intro__' });
+          setActiveAudio({ source: 'screen2-all', activeRowKey: '__intro__' });
           return;
         }
         const row = EXAMPLE_CARDS[index - 1];
         if (!row) return;
-        setActiveAudio({ source: 'screen3-all', activeRowKey: row.key });
+        setActiveAudio({ source: 'screen2-all', activeRowKey: row.key });
       },
       onComplete: () => {
-        setActiveAudio((prev) => (prev?.source === 'screen3-all' ? null : prev));
+        setActiveAudio((prev) => (prev?.source === 'screen2-all' ? null : prev));
       },
     });
   }, [clearAutoPlayTimer]);
 
-  const playScreen4Sequence = useCallback(() => {
+  const playScreen3Neg = useCallback(() => {
+    clearAutoPlayTimer();
+    autoPlayedPagesRef.current.add(2);
+    setActiveAudio({ source: 'screen3-neg' });
+    speakText(
+      NEG_AUDIO.text,
+      NEG_AUDIO.locale,
+      false,
+      () => {
+        setActiveAudio((prev) => (prev?.source === 'screen3-neg' ? null : prev));
+      },
+      NEG_AUDIO.id
+    );
+  }, [clearAutoPlayTimer]);
+
+  const playScreen4Question = useCallback(() => {
     clearAutoPlayTimer();
     autoPlayedPagesRef.current.add(3);
+    setActiveAudio({ source: 'screen4-q' });
+    speakText(
+      QUESTION_AUDIO.text,
+      QUESTION_AUDIO.locale,
+      false,
+      () => {
+        setActiveAudio((prev) => (prev?.source === 'screen4-q' ? null : prev));
+      },
+      QUESTION_AUDIO.id
+    );
+  }, [clearAutoPlayTimer]);
+
+  const playScreen5Sequence = useCallback(() => {
+    clearAutoPlayTimer();
+    autoPlayedPagesRef.current.add(4);
     const clips: SpeechClip[] = [
       FORMS_INTRO_AUDIO,
       ...THREE_FORM_CARDS.map((card) => ({
@@ -223,20 +254,20 @@ export default function UnderstandScreen() {
     speakSequence(clips, {
       onItemStart: (index) => {
         if (index === 0) {
-          setActiveAudio({ source: 'screen4-all', activeRowKey: '__intro__' });
+          setActiveAudio({ source: 'screen5-all', activeRowKey: '__intro__' });
           return;
         }
         const row = THREE_FORM_CARDS[index - 1];
         if (!row) return;
-        setActiveAudio({ source: 'screen4-all', activeRowKey: row.key });
+        setActiveAudio({ source: 'screen5-all', activeRowKey: row.key });
       },
       onComplete: () => {
-        setActiveAudio((prev) => (prev?.source === 'screen4-all' ? null : prev));
+        setActiveAudio((prev) => (prev?.source === 'screen5-all' ? null : prev));
       },
     });
   }, [clearAutoPlayTimer]);
 
-  // Stop audio immediately whenever the user leaves this screen (back or pushing Step 2/mic-test).
+  // Stop audio immediately whenever the user leaves this screen.
   useFocusEffect(
     useCallback(() => {
       isFocusedRef.current = true;
@@ -262,11 +293,13 @@ export default function UnderstandScreen() {
       if (activePage === 0) {
         playScreen1();
       } else if (activePage === 1) {
-        playScreen2();
+        playScreen2Sequence();
       } else if (activePage === 2) {
-        playScreen3Sequence();
+        playScreen3Neg();
       } else if (activePage === 3) {
-        playScreen4Sequence();
+        playScreen4Question();
+      } else if (activePage === 4) {
+        playScreen5Sequence();
       }
     }, AUTO_PLAY_DELAY_MS);
 
@@ -277,12 +310,12 @@ export default function UnderstandScreen() {
     activePage,
     clearAutoPlayTimer,
     playScreen1,
-    playScreen2,
-    playScreen3Sequence,
-    playScreen4Sequence,
+    playScreen2Sequence,
+    playScreen3Neg,
+    playScreen4Question,
+    playScreen5Sequence,
   ]);
 
-  // Safety cleanup on unmount.
   useEffect(() => {
     return () => {
       clearAutoPlayTimer();
@@ -298,41 +331,49 @@ export default function UnderstandScreen() {
     playScreen1();
   }, [activeAudio, playScreen1, stopAllAudio]);
 
-  const handleToggleScreen2 = useCallback(() => {
-    if (activeAudio?.source === 'screen2') {
+  const handleToggleScreen2All = useCallback(() => {
+    if (activeAudio?.source === 'screen2-all') {
       stopAllAudio();
       return;
     }
-    playScreen2();
-  }, [activeAudio, playScreen2, stopAllAudio]);
+    playScreen2Sequence();
+  }, [activeAudio, playScreen2Sequence, stopAllAudio]);
 
-  const handleToggleScreen3All = useCallback(() => {
-    if (activeAudio?.source === 'screen3-all') {
+  const handleToggleScreen3Neg = useCallback(() => {
+    if (activeAudio?.source === 'screen3-neg') {
       stopAllAudio();
       return;
     }
-    playScreen3Sequence();
-  }, [activeAudio, playScreen3Sequence, stopAllAudio]);
+    playScreen3Neg();
+  }, [activeAudio, playScreen3Neg, stopAllAudio]);
+
+  const handleToggleScreen4Question = useCallback(() => {
+    if (activeAudio?.source === 'screen4-q') {
+      stopAllAudio();
+      return;
+    }
+    playScreen4Question();
+  }, [activeAudio, playScreen4Question, stopAllAudio]);
 
   const handleToggleExampleRow = useCallback(
     (card: (typeof EXAMPLE_CARDS)[number]) => {
       const isThisRowPlaying =
-        (activeAudio?.source === 'screen3-row' || activeAudio?.source === 'screen3-all') &&
+        (activeAudio?.source === 'screen2-row' || activeAudio?.source === 'screen2-all') &&
         activeAudio.activeRowKey === card.key;
       if (isThisRowPlaying) {
         stopAllAudio();
         return;
       }
       clearAutoPlayTimer();
-      autoPlayedPagesRef.current.add(2);
-      setActiveAudio({ source: 'screen3-row', activeRowKey: card.key });
+      autoPlayedPagesRef.current.add(1);
+      setActiveAudio({ source: 'screen2-row', activeRowKey: card.key });
       speakText(
         card.text,
         'en-IN',
         false,
         () => {
           setActiveAudio((prev) =>
-            prev?.source === 'screen3-row' && prev.activeRowKey === card.key ? null : prev
+            prev?.source === 'screen2-row' && prev.activeRowKey === card.key ? null : prev
           );
         },
         card.clipId
@@ -344,22 +385,22 @@ export default function UnderstandScreen() {
   const handleToggleFormRow = useCallback(
     (card: (typeof THREE_FORM_CARDS)[number]) => {
       const isThisRowPlaying =
-        (activeAudio?.source === 'screen4-row' || activeAudio?.source === 'screen4-all') &&
+        (activeAudio?.source === 'screen5-row' || activeAudio?.source === 'screen5-all') &&
         activeAudio.activeRowKey === card.key;
       if (isThisRowPlaying) {
         stopAllAudio();
         return;
       }
       clearAutoPlayTimer();
-      autoPlayedPagesRef.current.add(3);
-      setActiveAudio({ source: 'screen4-row', activeRowKey: card.key });
+      autoPlayedPagesRef.current.add(4);
+      setActiveAudio({ source: 'screen5-row', activeRowKey: card.key });
       speakText(
         card.text,
         'en-IN',
         false,
         () => {
           setActiveAudio((prev) =>
-            prev?.source === 'screen4-row' && prev.activeRowKey === card.key ? null : prev
+            prev?.source === 'screen5-row' && prev.activeRowKey === card.key ? null : prev
           );
         },
         card.clipId
@@ -432,12 +473,7 @@ export default function UnderstandScreen() {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: '#FAF9F6' }}>
       {/* Top header */}
-      <View
-        style={{
-          paddingHorizontal: 18,
-          paddingTop: 6,
-        }}
-      >
+      <View style={{ paddingHorizontal: 18, paddingTop: 6 }}>
         <View
           style={{
             flexDirection: 'row',
@@ -481,7 +517,7 @@ export default function UnderstandScreen() {
         </View>
       </View>
 
-      {/* Swipeable 4-card pager */}
+      {/* Swipeable 5-card pager: Intro -> Positive -> Negative -> Question -> Recap */}
       <View
         style={{ flex: 1 }}
         onLayout={(e) => {
@@ -502,7 +538,7 @@ export default function UnderstandScreen() {
           onMomentumScrollEnd={handleMomentumScrollEnd}
           style={{ flex: 1 }}
         >
-          {/* Screen 1: Why */}
+          {/* Card 1: Intro ("This") */}
           <View
             style={{
               width: pageWidth,
@@ -514,7 +550,7 @@ export default function UnderstandScreen() {
             <View style={{ alignItems: 'center', marginBottom: 24 }}>
               <Image
                 source={BOY_READING}
-                style={{ width: 220, height: 220 }}
+                style={{ width: 216, height: 216 }}
                 contentFit="contain"
                 cachePolicy="memory-disk"
                 priority="high"
@@ -582,7 +618,7 @@ export default function UnderstandScreen() {
             </View>
           </View>
 
-          {/* Screen 2: When */}
+          {/* Card 2: Positive ("हाँ • This is a ___") */}
           <View
             style={{
               width: pageWidth,
@@ -591,103 +627,67 @@ export default function UnderstandScreen() {
               justifyContent: 'center',
             }}
           >
-            <View style={{ alignItems: 'center', marginBottom: 24 }}>
+            <View style={{ alignItems: 'center', marginBottom: 12 }}>
+              <View
+                style={{
+                  backgroundColor: '#D1FAE5',
+                  borderRadius: 999,
+                  paddingHorizontal: 14,
+                  paddingVertical: 5,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: 'Inter_600SemiBold',
+                    fontSize: 12.5,
+                    lineHeight: 16,
+                    letterSpacing: 0.4,
+                    color: '#065F46',
+                  }}
+                >
+                  हाँ • POSITIVE
+                </Text>
+              </View>
+
               <Image
                 source={CAT_NEAR}
-                style={{ width: 256, height: 196 }}
+                style={{ width: 168, height: 120, marginTop: 8 }}
                 contentFit="contain"
                 cachePolicy="memory-disk"
                 priority="high"
                 transition={0}
                 accessibilityLabel="Hand pointing at a cat right next to it"
               />
-            </View>
 
-            <View
-              style={{
-                backgroundColor: '#FFFFFF',
-                borderRadius: 18,
-                borderWidth: 1,
-                borderColor: '#ECEEF2',
-                paddingHorizontal: 22,
-                paddingVertical: 22,
-                shadowColor: '#181A1F',
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.06,
-                shadowRadius: 12,
-                elevation: 3,
-              }}
-            >
               <Text
                 style={{
+                  marginTop: 4,
                   fontFamily: 'Outfit_700Bold',
-                  fontSize: 22,
-                  lineHeight: 29,
-                  letterSpacing: -0.3,
+                  fontSize: 19,
+                  lineHeight: 25,
                   color: '#181A1F',
                 }}
               >
-                This = one thing, near you.
-              </Text>
-              <Text
-                style={{
-                  marginTop: 10,
-                  marginBottom: 18,
-                  fontFamily: 'NotoSansDevanagari_500Medium',
-                  fontSize: 15.5,
-                  lineHeight: 24,
-                  color: '#5C626E',
-                }}
-              >
-                This = एक चीज़, आपके पास।
-              </Text>
-              <ListenButton
-                active={activeAudio?.source === 'screen2'}
-                onPress={handleToggleScreen2}
-              />
-            </View>
-          </View>
-
-          {/* Screen 3: Examples */}
-          <View
-            style={{
-              width: pageWidth,
-              flex: 1,
-              paddingHorizontal: 22,
-              justifyContent: 'center',
-            }}
-          >
-            <View style={{ alignItems: 'center', marginBottom: 16 }}>
-              <Text
-                style={{
-                  fontFamily: 'NotoSansDevanagari_500Medium',
-                  fontSize: 15,
-                  lineHeight: 22,
-                  color: '#4338CA',
-                  textAlign: 'center',
-                }}
-              >
-                अब कुछ उदाहरण सुनिए
+                This is a + चीज़
               </Text>
               <Text
                 style={{
                   marginTop: 2,
-                  fontFamily: 'Outfit_700Bold',
-                  fontSize: 21,
-                  lineHeight: 27,
-                  color: '#181A1F',
-                  textAlign: 'center',
+                  fontFamily: 'NotoSansDevanagari_500Medium',
+                  fontSize: 14,
+                  lineHeight: 21,
+                  color: '#5C626E',
                 }}
               >
-                Examples
+                पास की चीज़ बताने के लिए उदाहरण सुनिए:
               </Text>
             </View>
 
-            <View style={{ gap: 14 }}>
+            <View style={{ gap: 10 }}>
               {EXAMPLE_CARDS.map((card) => {
                 const isSpeaking =
-                  (activeAudio?.source === 'screen3-all' ||
-                    activeAudio?.source === 'screen3-row') &&
+                  (activeAudio?.source === 'screen2-all' ||
+                    activeAudio?.source === 'screen2-row') &&
                   activeAudio.activeRowKey === card.key;
                 return (
                   <TouchableOpacity
@@ -700,23 +700,23 @@ export default function UnderstandScreen() {
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      gap: 16,
-                      borderRadius: 16,
-                      backgroundColor: isSpeaking ? '#EEF2FF' : '#FFFFFF',
+                      gap: 14,
+                      borderRadius: 14,
+                      backgroundColor: isSpeaking ? '#ECFDF5' : '#FFFFFF',
                       borderWidth: 1.5,
-                      borderColor: isSpeaking ? '#4F46E5' : '#E5E7EB',
-                      paddingHorizontal: 16,
-                      paddingVertical: 14,
-                      shadowColor: isSpeaking ? '#4F46E5' : '#181A1F',
-                      shadowOffset: { width: 0, height: isSpeaking ? 4 : 2 },
+                      borderColor: isSpeaking ? '#10B981' : '#E5E7EB',
+                      paddingHorizontal: 14,
+                      paddingVertical: 10,
+                      shadowColor: isSpeaking ? '#10B981' : '#181A1F',
+                      shadowOffset: { width: 0, height: isSpeaking ? 3 : 1 },
                       shadowOpacity: isSpeaking ? 0.12 : 0.04,
-                      shadowRadius: 8,
-                      elevation: isSpeaking ? 3 : 2,
+                      shadowRadius: 6,
+                      elevation: isSpeaking ? 3 : 1,
                     }}
                   >
                     <Image
                       source={card.image}
-                      style={{ width: 88, height: 68 }}
+                      style={{ width: 64, height: 48 }}
                       contentFit="contain"
                       cachePolicy="memory-disk"
                       priority="high"
@@ -726,28 +726,319 @@ export default function UnderstandScreen() {
                       style={{
                         flex: 1,
                         fontFamily: 'Outfit_700Bold',
-                        fontSize: 21,
-                        lineHeight: 27,
-                        color: isSpeaking ? '#312E81' : '#181A1F',
+                        fontSize: 19,
+                        lineHeight: 24,
+                        color: isSpeaking ? '#065F46' : '#181A1F',
                       }}
                     >
                       {card.text}
                     </Text>
+                    <PlayCircleIndicator active={isSpeaking} size={34} />
                   </TouchableOpacity>
                 );
               })}
             </View>
 
-            <View style={{ alignItems: 'center', marginTop: 22 }}>
+            <View style={{ alignItems: 'center', marginTop: 16 }}>
               <ListenButton
                 centered
-                active={activeAudio?.source === 'screen3-all'}
-                onPress={handleToggleScreen3All}
+                active={activeAudio?.source === 'screen2-all'}
+                onPress={handleToggleScreen2All}
               />
             </View>
           </View>
 
-          {/* Screen 4: Three forms */}
+          {/* Card 3: Negative spotlight ("ना • This is not a ___") */}
+          <View
+            style={{
+              width: pageWidth,
+              flex: 1,
+              paddingHorizontal: 22,
+              justifyContent: 'center',
+            }}
+          >
+            <View style={{ alignItems: 'center', marginBottom: 14 }}>
+              <View
+                style={{
+                  backgroundColor: '#FEE2E2',
+                  borderRadius: 999,
+                  paddingHorizontal: 14,
+                  paddingVertical: 5,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: 'Inter_600SemiBold',
+                    fontSize: 12.5,
+                    lineHeight: 16,
+                    letterSpacing: 0.4,
+                    color: '#991B1B',
+                  }}
+                >
+                  ना • NEGATIVE
+                </Text>
+              </View>
+            </View>
+
+            <View style={{ alignItems: 'center', marginBottom: 20 }}>
+              <Image
+                source={DOG_PUPPY}
+                style={{ width: 192, height: 192 }}
+                contentFit="contain"
+                cachePolicy="memory-disk"
+                priority="high"
+                transition={0}
+                accessibilityLabel="Friendly golden puppy — not a cat"
+              />
+            </View>
+
+            <View
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: 18,
+                borderWidth: 1.5,
+                borderColor: '#FECACA',
+                paddingHorizontal: 22,
+                paddingVertical: 22,
+                alignItems: 'center',
+                shadowColor: '#181A1F',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.05,
+                shadowRadius: 12,
+                elevation: 3,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: 'Outfit_700Bold',
+                    fontSize: 27,
+                    lineHeight: 34,
+                    color: '#181A1F',
+                  }}
+                >
+                  This is
+                </Text>
+                <View
+                  style={{
+                    backgroundColor: '#FEE2E2',
+                    borderRadius: 10,
+                    paddingHorizontal: 10,
+                    paddingVertical: 2,
+                    borderWidth: 1,
+                    borderColor: '#FCA5A5',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: 'Outfit_700Bold',
+                      fontSize: 27,
+                      lineHeight: 34,
+                      color: '#B91C1C',
+                    }}
+                  >
+                    not
+                  </Text>
+                </View>
+                <Text
+                  style={{
+                    fontFamily: 'Outfit_700Bold',
+                    fontSize: 27,
+                    lineHeight: 34,
+                    color: '#181A1F',
+                  }}
+                >
+                  a cat.
+                </Text>
+              </View>
+
+              <Text
+                style={{
+                  marginTop: 10,
+                  fontFamily: 'Inter_600SemiBold',
+                  fontSize: 13.5,
+                  lineHeight: 19,
+                  color: '#991B1B',
+                  backgroundColor: '#FEF2F2',
+                  borderRadius: 8,
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                }}
+              >
+                This is not a + चीज़
+              </Text>
+
+              <Text
+                style={{
+                  marginTop: 12,
+                  marginBottom: 18,
+                  fontFamily: 'NotoSansDevanagari_500Medium',
+                  fontSize: 15.5,
+                  lineHeight: 25,
+                  color: '#374151',
+                  textAlign: 'center',
+                }}
+              >
+                &ldquo;नहीं&rdquo; बोलने के लिए <Text style={{ fontFamily: 'Outfit_700Bold', color: '#B91C1C' }}>is</Text> के बाद <Text style={{ fontFamily: 'Outfit_700Bold', color: '#B91C1C' }}>not</Text> लगाइए।
+              </Text>
+
+              <ListenButton
+                centered
+                active={activeAudio?.source === 'screen3-neg'}
+                onPress={handleToggleScreen3Neg}
+              />
+            </View>
+          </View>
+
+          {/* Card 4: Question spotlight ("सवाल • Is this a ___?") */}
+          <View
+            style={{
+              width: pageWidth,
+              flex: 1,
+              paddingHorizontal: 22,
+              justifyContent: 'center',
+            }}
+          >
+            <View style={{ alignItems: 'center', marginBottom: 14 }}>
+              <View
+                style={{
+                  backgroundColor: '#FEF3C7',
+                  borderRadius: 999,
+                  paddingHorizontal: 14,
+                  paddingVertical: 5,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: 'Inter_600SemiBold',
+                    fontSize: 12.5,
+                    lineHeight: 16,
+                    letterSpacing: 0.4,
+                    color: '#92400E',
+                  }}
+                >
+                  सवाल • QUESTION
+                </Text>
+              </View>
+            </View>
+
+            <View style={{ alignItems: 'center', marginBottom: 20 }}>
+              <Image
+                source={DOG_PUPPY}
+                style={{ width: 192, height: 192 }}
+                contentFit="contain"
+                cachePolicy="memory-disk"
+                priority="high"
+                transition={0}
+                accessibilityLabel="Friendly golden puppy"
+              />
+            </View>
+
+            <View
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: 18,
+                borderWidth: 1.5,
+                borderColor: '#FDE68A',
+                paddingHorizontal: 22,
+                paddingVertical: 22,
+                alignItems: 'center',
+                shadowColor: '#181A1F',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.05,
+                shadowRadius: 12,
+                elevation: 3,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <View
+                  style={{
+                    backgroundColor: '#FEF3C7',
+                    borderRadius: 10,
+                    paddingHorizontal: 10,
+                    paddingVertical: 2,
+                    borderWidth: 1,
+                    borderColor: '#FCD34D',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: 'Outfit_700Bold',
+                      fontSize: 27,
+                      lineHeight: 34,
+                      color: '#B45309',
+                    }}
+                  >
+                    Is this
+                  </Text>
+                </View>
+                <Text
+                  style={{
+                    fontFamily: 'Outfit_700Bold',
+                    fontSize: 27,
+                    lineHeight: 34,
+                    color: '#181A1F',
+                  }}
+                >
+                  a dog?
+                </Text>
+              </View>
+
+              <Text
+                style={{
+                  marginTop: 10,
+                  fontFamily: 'Inter_600SemiBold',
+                  fontSize: 13.5,
+                  lineHeight: 19,
+                  color: '#92400E',
+                  backgroundColor: '#FFFBEB',
+                  borderRadius: 8,
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                }}
+              >
+                Is this a + चीज़?
+              </Text>
+
+              <Text
+                style={{
+                  marginTop: 12,
+                  marginBottom: 18,
+                  fontFamily: 'NotoSansDevanagari_500Medium',
+                  fontSize: 15.5,
+                  lineHeight: 25,
+                  color: '#374151',
+                  textAlign: 'center',
+                }}
+              >
+                सवाल पूछने के लिए <Text style={{ fontFamily: 'Outfit_700Bold', color: '#B45309' }}>Is</Text> को सबसे आगे लाइए और आखिर में <Text style={{ fontFamily: 'Outfit_700Bold', color: '#B45309' }}>?</Text> लगाइए।
+              </Text>
+
+              <ListenButton
+                centered
+                active={activeAudio?.source === 'screen4-q'}
+                onPress={handleToggleScreen4Question}
+              />
+            </View>
+          </View>
+
+          {/* Card 5: All 3 Forms Together Recap */}
           <View
             style={{
               width: pageWidth,
@@ -760,7 +1051,7 @@ export default function UnderstandScreen() {
               <Text
                 style={{
                   fontFamily: 'NotoSansDevanagari_500Medium',
-                  fontSize: 14.5,
+                  fontSize: 15,
                   lineHeight: 22,
                   color: '#4338CA',
                   textAlign: 'center',
@@ -770,10 +1061,10 @@ export default function UnderstandScreen() {
               </Text>
             </View>
 
-            <View style={{ alignItems: 'center', marginBottom: 18 }}>
+            <View style={{ alignItems: 'center', marginBottom: 16 }}>
               <Image
                 source={DOG_PUPPY}
-                style={{ width: 168, height: 168 }}
+                style={{ width: 138, height: 138 }}
                 contentFit="contain"
                 cachePolicy="memory-disk"
                 priority="high"
@@ -785,8 +1076,8 @@ export default function UnderstandScreen() {
             <View style={{ gap: 12 }}>
               {THREE_FORM_CARDS.map((card) => {
                 const isSpeaking =
-                  (activeAudio?.source === 'screen4-all' ||
-                    activeAudio?.source === 'screen4-row') &&
+                  (activeAudio?.source === 'screen5-all' ||
+                    activeAudio?.source === 'screen5-row') &&
                   activeAudio.activeRowKey === card.key;
                 return (
                   <TouchableOpacity
@@ -794,7 +1085,7 @@ export default function UnderstandScreen() {
                     onPress={() => handleToggleFormRow(card)}
                     activeOpacity={0.9}
                     accessibilityRole="button"
-                    accessibilityLabel={`${card.labelHi} ${card.text}. Tap to ${isSpeaking ? 'stop' : 'play'}`}
+                    accessibilityLabel={`${card.badge} ${card.text}. Tap to ${isSpeaking ? 'stop' : 'play'}`}
                     accessibilityState={{ selected: isSpeaking }}
                     style={{
                       flexDirection: 'row',
@@ -805,8 +1096,8 @@ export default function UnderstandScreen() {
                       borderWidth: 1.5,
                       borderColor: isSpeaking ? '#4F46E5' : '#E5E7EB',
                       paddingLeft: 16,
-                      paddingRight: 9,
-                      paddingVertical: 10,
+                      paddingRight: 10,
+                      paddingVertical: 11,
                       shadowColor: isSpeaking ? '#4F46E5' : '#181A1F',
                       shadowOffset: { width: 0, height: isSpeaking ? 4 : 2 },
                       shadowOpacity: isSpeaking ? 0.12 : 0.04,
@@ -815,27 +1106,61 @@ export default function UnderstandScreen() {
                     }}
                   >
                     <View style={{ flex: 1, paddingRight: 10 }}>
-                      <Text
+                      <View
                         style={{
-                          fontFamily: 'NotoSansDevanagari_500Medium',
-                          fontSize: 13.5,
-                          lineHeight: 20,
-                          color: isSpeaking ? '#4338CA' : '#5C626E',
+                          alignSelf: 'flex-start',
+                          backgroundColor: card.badgeBg,
+                          borderRadius: 999,
+                          paddingHorizontal: 9,
+                          paddingVertical: 2,
+                          marginBottom: 4,
                         }}
                       >
-                        {card.labelHi}
-                      </Text>
-                      <Text
-                        style={{
-                          marginTop: 2,
-                          fontFamily: 'Outfit_700Bold',
-                          fontSize: 18.5,
-                          lineHeight: 24,
-                          color: isSpeaking ? '#312E81' : '#181A1F',
-                        }}
-                      >
-                        {card.text}
-                      </Text>
+                        <Text
+                          style={{
+                            fontFamily: 'Inter_600SemiBold',
+                            fontSize: 10.5,
+                            lineHeight: 14,
+                            color: card.badgeColor,
+                          }}
+                        >
+                          {card.badge}
+                        </Text>
+                      </View>
+                      {card.highlight === 'neg' ? (
+                        <Text
+                          style={{
+                            fontFamily: 'Outfit_700Bold',
+                            fontSize: 19,
+                            lineHeight: 24,
+                            color: isSpeaking ? '#312E81' : '#181A1F',
+                          }}
+                        >
+                          This is <Text style={{ color: '#B91C1C', textDecorationLine: 'underline' }}>not</Text> a cat.
+                        </Text>
+                      ) : card.highlight === 'q' ? (
+                        <Text
+                          style={{
+                            fontFamily: 'Outfit_700Bold',
+                            fontSize: 19,
+                            lineHeight: 24,
+                            color: isSpeaking ? '#312E81' : '#181A1F',
+                          }}
+                        >
+                          <Text style={{ color: '#B45309', textDecorationLine: 'underline' }}>Is this</Text> a dog?
+                        </Text>
+                      ) : (
+                        <Text
+                          style={{
+                            fontFamily: 'Outfit_700Bold',
+                            fontSize: 19,
+                            lineHeight: 24,
+                            color: isSpeaking ? '#312E81' : '#181A1F',
+                          }}
+                        >
+                          This <Text style={{ color: '#047857' }}>is</Text> a dog.
+                        </Text>
+                      )}
                     </View>
                     <PlayCircleIndicator active={isSpeaking} size={36} />
                   </TouchableOpacity>

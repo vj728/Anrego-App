@@ -70,14 +70,10 @@ import type {
 
 const TREE_IMG = require('../../../../assets/images/lesson/tree.webp');
 const CAR_IMG = require('../../../../assets/images/lesson/car.webp');
-const BALL_IMG = require('../../../../assets/images/lesson/ball.webp');
-const FAN_IMG = require('../../../../assets/images/lesson/fan.webp');
 const MANGO_IMG = require('../../../../assets/images/lesson/mango.webp');
 const BUS_IMG = require('../../../../assets/images/lesson/bus.webp');
 const BANANA_IMG = require('../../../../assets/images/lesson/banana.webp');
 const TABLE_IMG = require('../../../../assets/images/lesson/table.webp');
-const KEY_IMG = require('../../../../assets/images/lesson/key.webp');
-const BICYCLE_IMG = require('../../../../assets/images/lesson/bicycle.webp');
 
 const AUTO_PROMPT_DELAY_MS = 350;
 const AUTO_MIC_GAP_MS = 220;
@@ -163,34 +159,6 @@ const ANSWER_ITEMS: readonly AnswerItem[] = [
     wordHint: 'कार = car',
   },
   {
-    id: 'd1-s4-3',
-    polarity: 'yes',
-    image: BALL_IMG,
-    imageLabel: 'Colorful play ball',
-    questionText: 'Is this a ball?',
-    questionClipId: 'day-01-s4-q-03',
-    expected: 'Yes, this is a ball.',
-    accept: makeYesAccept('ball'),
-    answerClipId: 'day-01-s4-a-03',
-    hintHi: 'हाँ, यह एक गेंद है।',
-    starterHint: 'Yes, this is a ___',
-    wordHint: 'गेंद = ball',
-  },
-  {
-    id: 'd1-s4-4',
-    polarity: 'yes',
-    image: FAN_IMG,
-    imageLabel: 'Blue electric desk fan',
-    questionText: 'Is this a fan?',
-    questionClipId: 'day-01-s4-q-04',
-    expected: 'Yes, this is a fan.',
-    accept: makeYesAccept('fan'),
-    answerClipId: 'day-01-s4-a-04',
-    hintHi: 'हाँ, यह एक पंखा है।',
-    starterHint: 'Yes, this is a ___',
-    wordHint: 'पंखा = fan',
-  },
-  {
     id: 'd1-s4-5',
     polarity: 'yes',
     image: MANGO_IMG,
@@ -254,36 +222,6 @@ const ANSWER_ITEMS: readonly AnswerItem[] = [
     hintHi: 'नहीं, यह बिस्तर नहीं है। यह एक मेज़ है।',
     starterHint: 'No, this is not a ___',
     wordHint: 'मेज़ = table • बिस्तर = bed',
-  },
-  {
-    id: 'd1-s4-9',
-    polarity: 'no',
-    image: KEY_IMG,
-    imageLabel: 'Golden metal key',
-    questionText: 'Is this a clock?',
-    questionClipId: 'day-01-s4-q-09',
-    expected: 'No, this is not a clock. This is a key.',
-    accept: makeNoAccept('clock', 'key'),
-    meaningMatchRules: makeUseNotRules('key'),
-    answerClipId: 'day-01-s4-a-09',
-    hintHi: 'नहीं, यह घड़ी नहीं है। यह एक चाबी है।',
-    starterHint: 'No, this is not a ___',
-    wordHint: 'चाबी = key • घड़ी = clock',
-  },
-  {
-    id: 'd1-s4-10',
-    polarity: 'no',
-    image: BICYCLE_IMG,
-    imageLabel: 'Coral-red bicycle',
-    questionText: 'Is this a bus?',
-    questionClipId: 'day-01-s4-q-10',
-    expected: 'No, this is not a bus. This is a bicycle.',
-    accept: makeNoAccept('bus', 'bicycle'),
-    meaningMatchRules: makeUseNotRules('bicycle'),
-    answerClipId: 'day-01-s4-a-10',
-    hintHi: 'नहीं, यह बस नहीं है। यह एक साइकिल है।',
-    starterHint: 'No, this is not a ___',
-    wordHint: 'साइकिल = bicycle • बस = bus',
   },
 ];
 

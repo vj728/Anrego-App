@@ -66,11 +66,8 @@ import type { SentenceType, SupportedLocale } from '../../../types/pack';
 
 const CAT_IMG = require('../../../../assets/images/lesson/cat.webp');
 const BAG_IMG = require('../../../../assets/images/lesson/bag.webp');
-const CUP_IMG = require('../../../../assets/images/lesson/cup.webp');
-const CHAIR_IMG = require('../../../../assets/images/lesson/chair.webp');
 const BOX_IMG = require('../../../../assets/images/lesson/box.webp');
 const PEN_IMG = require('../../../../assets/images/lesson/pen.webp');
-const DOOR_IMG = require('../../../../assets/images/lesson/door.webp');
 const PHONE_IMG = require('../../../../assets/images/lesson/phone.webp');
 
 const AUTO_PROMPT_DELAY_MS = 350;
@@ -134,32 +131,6 @@ const SAY_ITEMS: readonly SayItem[] = [
     wordHint: 'बैग = bag',
   },
   {
-    id: 'd1-say-3',
-    sentenceType: 'positive',
-    image: CUP_IMG,
-    imageLabel: 'Ceramic mug cup',
-    labelHi: 'हाँ वाला वाक्य',
-    hindiText: 'यह एक कप है।',
-    hindiClipId: 'day-01-s3-hi-03',
-    expected: 'This is a cup.',
-    answerClipId: 'day-01-s3-en-03',
-    starterHint: 'This is a ___',
-    wordHint: 'कप = cup',
-  },
-  {
-    id: 'd1-say-4',
-    sentenceType: 'positive',
-    image: CHAIR_IMG,
-    imageLabel: 'Wooden dining chair',
-    labelHi: 'हाँ वाला वाक्य',
-    hindiText: 'यह एक कुर्सी है।',
-    hindiClipId: 'day-01-s3-hi-04',
-    expected: 'This is a chair.',
-    answerClipId: 'day-01-s3-en-04',
-    starterHint: 'This is a ___',
-    wordHint: 'कुर्सी = chair',
-  },
-  {
     id: 'd1-say-5',
     sentenceType: 'negative',
     image: BOX_IMG,
@@ -186,19 +157,6 @@ const SAY_ITEMS: readonly SayItem[] = [
     wordHint: 'किताब = book',
   },
   {
-    id: 'd1-say-7',
-    sentenceType: 'negative',
-    image: DOOR_IMG,
-    imageLabel: 'Wooden house door',
-    labelHi: 'ना वाला वाक्य',
-    hindiText: 'यह डिब्बा नहीं है।',
-    hindiClipId: 'day-01-s3-hi-07',
-    expected: 'This is not a box.',
-    answerClipId: 'day-01-s3-en-07',
-    starterHint: 'This is not a ___',
-    wordHint: 'डिब्बा = box',
-  },
-  {
     id: 'd1-say-8',
     sentenceType: 'question',
     image: PHONE_IMG,
@@ -210,19 +168,6 @@ const SAY_ITEMS: readonly SayItem[] = [
     answerClipId: 'day-01-s3-en-08',
     starterHint: 'Is this a ___?',
     wordHint: 'फ़ोन = phone',
-  },
-  {
-    id: 'd1-say-9',
-    sentenceType: 'question',
-    image: DOOR_IMG,
-    imageLabel: 'Wooden house door',
-    labelHi: 'सवाल',
-    hindiText: 'क्या यह एक दरवाज़ा है?',
-    hindiClipId: 'day-01-s3-hi-09',
-    expected: 'Is this a door?',
-    answerClipId: 'day-01-s3-en-09',
-    starterHint: 'Is this a ___?',
-    wordHint: 'दरवाज़ा = door',
   },
   {
     id: 'd1-say-10',

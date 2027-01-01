@@ -15,36 +15,28 @@ export const DAY01_REVIEW_ITEMS: readonly ReviewItem[] = [
   { id: 'd1-arr-4', step: 'arrange', sentence: 'Is this a cat?', clipId: 'day-01-q-cat' },
   { id: 'd1-arr-5', step: 'arrange', sentence: 'Is this a pen?', clipId: 'day-01-q-pen' },
 
-  // Step 3: Say it / Hindi to English (10 questions)
+  // Step 3: Say it / Hindi to English (6 questions)
   { id: 'd1-say-1', step: 'say', sentence: 'This is a cat.', clipId: 'day-01-s3-en-01' },
   { id: 'd1-say-2', step: 'say', sentence: 'This is a bag.', clipId: 'day-01-s3-en-02' },
-  { id: 'd1-say-3', step: 'say', sentence: 'This is a cup.', clipId: 'day-01-s3-en-03' },
-  { id: 'd1-say-4', step: 'say', sentence: 'This is a chair.', clipId: 'day-01-s3-en-04' },
   { id: 'd1-say-5', step: 'say', sentence: 'This is not a bag.', clipId: 'day-01-s3-en-05' },
   { id: 'd1-say-6', step: 'say', sentence: 'This is not a book.', clipId: 'day-01-s3-en-06' },
-  { id: 'd1-say-7', step: 'say', sentence: 'This is not a box.', clipId: 'day-01-s3-en-07' },
   { id: 'd1-say-8', step: 'say', sentence: 'Is this a phone?', clipId: 'day-01-s3-en-08' },
-  { id: 'd1-say-9', step: 'say', sentence: 'Is this a door?', clipId: 'day-01-s3-en-09' },
   { id: 'd1-say-10', step: 'say', sentence: 'Is this a box?', clipId: 'day-01-s3-en-10' },
 
-  // Step 4: Answer (10 questions)
+  // Step 4: Answer (6 questions)
   { id: 'd1-s4-1', step: 'answer', sentence: 'Yes, this is a tree.', clipId: 'day-01-s4-a-01' },
   { id: 'd1-s4-2', step: 'answer', sentence: 'Yes, this is a car.', clipId: 'day-01-s4-a-02' },
-  { id: 'd1-s4-3', step: 'answer', sentence: 'Yes, this is a ball.', clipId: 'day-01-s4-a-03' },
-  { id: 'd1-s4-4', step: 'answer', sentence: 'Yes, this is a fan.', clipId: 'day-01-s4-a-04' },
   { id: 'd1-s4-5', step: 'answer', sentence: 'Yes, this is a mango.', clipId: 'day-01-s4-a-05' },
   { id: 'd1-s4-6', step: 'answer', sentence: 'No, this is not a car. This is a bus.', clipId: 'day-01-s4-a-06' },
   { id: 'd1-s4-7', step: 'answer', sentence: 'No, this is not a mango. This is a banana.', clipId: 'day-01-s4-a-07' },
   { id: 'd1-s4-8', step: 'answer', sentence: 'No, this is not a bed. This is a table.', clipId: 'day-01-s4-a-08' },
-  { id: 'd1-s4-9', step: 'answer', sentence: 'No, this is not a clock. This is a key.', clipId: 'day-01-s4-a-09' },
-  { id: 'd1-s4-10', step: 'answer', sentence: 'No, this is not a bus. This is a bicycle.', clipId: 'day-01-s4-a-10' },
 ];
 
 export const DAY01_REVIEW_BY_ID: Record<string, ReviewItem> = Object.fromEntries(
   DAY01_REVIEW_ITEMS.map((item) => [item.id, item])
 );
 
-export const DAY01_TOTAL_QUESTIONS = DAY01_REVIEW_ITEMS.length; // 25
+export const DAY01_TOTAL_QUESTIONS = DAY01_REVIEW_ITEMS.length; // 17
 
 const STEP_ORDER: readonly ReviewStep[] = ['arrange', 'say', 'answer'];
 

@@ -53,7 +53,7 @@ export default function DoneScreen() {
   const refreshResults = useCallback(async () => {
     const progress = await loadProgress();
 
-    // Compute real first-attempt count across Day 1's 25 questions.
+    // Compute real first-attempt count across Day 1's 17 questions.
     let computedCorrect = 0;
     let answeredCount = 0;
     const mistakeSet = new Set(progress.mistakeIds);
