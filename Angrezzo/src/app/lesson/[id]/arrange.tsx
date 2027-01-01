@@ -17,6 +17,7 @@ import {
   FeedbackSpeakerButton,
   SoundBars,
 } from '../../../components/audio-controls';
+import { StepBreatherCard } from '../../../components/step-breather-card';
 import {
   getNextPracticeRoute,
   parsePracticeQueue,
@@ -245,6 +246,7 @@ export default function ArrangeScreen() {
   const [attempt, setAttempt] = useState<1 | 2>(1);
   const [showHindiHelp, setShowHindiHelp] = useState(false);
   const [playbackMode, setPlaybackMode] = useState<PlaybackMode>(null);
+  const [showBreather, setShowBreather] = useState(false);
 
   const firstAttemptCorrectRef = useRef<boolean | null>(null);
   const rightVoiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -486,15 +488,15 @@ export default function ArrangeScreen() {
       return;
     }
 
-    playSessionDoneSfx();
     if (isPractice) {
+      playSessionDoneSfx();
       const nextRoute = getNextPracticeRoute(lessonId, 'arrange', practiceQueue);
       router.replace((nextRoute ?? `/lesson/${lessonId}/done`) as never);
       return;
     }
 
     await markSectionCompleted(`${lessonId}:arrange`);
-    router.push(`/lesson/${lessonId}/say` as never);
+    setShowBreather(true);
   };
 
   const handleBack = () => {
@@ -502,6 +504,17 @@ export default function ArrangeScreen() {
     stopSfx();
     router.back();
   };
+
+  if (showBreather) {
+    return (
+      <StepBreatherCard
+        completedStep={2}
+        onContinue={() => {
+          router.push(`/lesson/${lessonId}/say` as never);
+        }}
+      />
+    );
+  }
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: '#FAF9F6' }}>

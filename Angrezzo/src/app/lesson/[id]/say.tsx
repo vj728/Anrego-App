@@ -26,6 +26,7 @@ import {
   SoundBars,
   SpeakerIcon,
 } from '../../../components/audio-controls';
+import { StepBreatherCard } from '../../../components/step-breather-card';
 import {
   hydrateSoundAndHaptics,
   playRightSfx,
@@ -70,7 +71,7 @@ const BOX_IMG = require('../../../../assets/images/lesson/box.webp');
 const PEN_IMG = require('../../../../assets/images/lesson/pen.webp');
 const PHONE_IMG = require('../../../../assets/images/lesson/phone.webp');
 
-const AUTO_PROMPT_DELAY_MS = 350;
+const AUTO_PROMPT_DELAY_MS = 650;
 const FEEDBACK_VOICE_DELAY_MS = 300;
 
 const INTRO_CLIP: SpeechClip = {
@@ -326,6 +327,7 @@ export default function SayScreen() {
   const [isMissingA, setIsMissingA] = useState(false);
   const [notice, setNotice] = useState<{ en: string; hi: string } | null>(null);
   const [consecutiveNonSpeech, setConsecutiveNonSpeech] = useState(0);
+  const [showBreather, setShowBreather] = useState(false);
 
   const firstAttemptCorrectRef = useRef<boolean | null>(null);
   const autoPromptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -829,21 +831,32 @@ export default function SayScreen() {
       return;
     }
 
-    playSessionDoneSfx();
     if (isPractice) {
+      playSessionDoneSfx();
       const nextRoute = getNextPracticeRoute(lessonId, 'say', practiceQueue);
       router.replace((nextRoute ?? `/lesson/${lessonId}/done`) as never);
       return;
     }
 
     await markSectionCompleted(`${lessonId}:say`);
-    router.push(`/lesson/${lessonId}/answer`);
+    setShowBreather(true);
   };
 
   const handleBack = () => {
     stopAllMedia();
     router.back();
   };
+
+  if (showBreather) {
+    return (
+      <StepBreatherCard
+        completedStep={3}
+        onContinue={() => {
+          router.push(`/lesson/${lessonId}/answer`);
+        }}
+      />
+    );
+  }
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: '#FAF9F6' }}>

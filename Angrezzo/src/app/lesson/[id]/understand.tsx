@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { ListenButton, PlayCircleIndicator } from '../../../components/audio-controls';
+import { StepBreatherCard } from '../../../components/step-breather-card';
 import {
   type SpeechClip,
   speakSequence,
@@ -221,6 +222,7 @@ export default function UnderstandScreen() {
   const [pageWidth, setPageWidth] = useState(windowDims.width);
   const [activePage, setActivePage] = useState(0);
   const [activeAudio, setActiveAudio] = useState<ActiveAudio>(null);
+  const [showBreather, setShowBreather] = useState(false);
 
   const clearAutoPlayTimer = useCallback(() => {
     if (autoPlayTimerRef.current !== null) {
@@ -463,13 +465,24 @@ export default function UnderstandScreen() {
       return;
     }
     await markSectionCompleted(`${lessonId}:understand`);
-    router.push(`/lesson/${lessonId}/arrange` as never);
+    setShowBreather(true);
   };
 
   const handleBack = () => {
     stopAllAudio();
     router.back();
   };
+
+  if (showBreather) {
+    return (
+      <StepBreatherCard
+        completedStep={1}
+        onContinue={() => {
+          router.push(`/lesson/${lessonId}/arrange` as never);
+        }}
+      />
+    );
+  }
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: '#FAF9F6' }}>

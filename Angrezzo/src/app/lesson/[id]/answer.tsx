@@ -75,8 +75,8 @@ const BUS_IMG = require('../../../../assets/images/lesson/bus.webp');
 const BANANA_IMG = require('../../../../assets/images/lesson/banana.webp');
 const TABLE_IMG = require('../../../../assets/images/lesson/table.webp');
 
-const AUTO_PROMPT_DELAY_MS = 350;
-const AUTO_MIC_GAP_MS = 220;
+const AUTO_PROMPT_DELAY_MS = 650;
+const AUTO_MIC_GAP_MS = 500;
 const FEEDBACK_VOICE_DELAY_MS = 300;
 
 const INTRO_CLIP: SpeechClip = {
