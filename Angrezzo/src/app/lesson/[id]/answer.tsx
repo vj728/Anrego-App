@@ -115,6 +115,9 @@ function makeNoAccept(askedNoun: string, actualNoun: string): string[] {
     `No, it is not. This is a ${actualNoun}.`,
     `No, this is not a ${askedNoun}. This is a ${actualNoun}.`,
     `No, this is not a ${askedNoun}. It is a ${actualNoun}.`,
+    `No, this is a ${actualNoun}, not a ${askedNoun}.`,
+    `This is a ${actualNoun}, not a ${askedNoun}.`,
+    `No, it is a ${actualNoun}, not a ${askedNoun}.`,
   ];
 }
 

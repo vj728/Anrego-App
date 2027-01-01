@@ -2,6 +2,11 @@ import type { MatchResult, MeaningMatchRule, SpokenQuestion } from '../types/pac
 
 const FILLER_WORDS = new Set(['um', 'uh']);
 
+const ASR_WORD_FIXES: Record<string, string> = {
+  // Android en-IN frequently transcribes "this" as "desh".
+  desh: 'this',
+};
+
 const CONTRACTION_RULES: Array<[RegExp, string]> = [
   [/\bisn't\b/g, 'is not'],
   [/\bit's\b/g, 'it is'],
@@ -16,7 +21,8 @@ const CONTRACTION_RULES: Array<[RegExp, string]> = [
  *    ("isn't" -> "is not", "it's" -> "it is", "that's" -> "that is")
  * 4. Remove punctuation
  * 5. Remove whole-word fillers ("um", "uh")
- * 6. Keep every remaining word (including "a") in exact order
+ * 6. Map known non-English Android en-IN mis-transcriptions ("desh" -> "this")
+ * 7. Keep every remaining word (including "a") in exact order
  */
 export function normalizeSentence(input: string): string {
   if (!input) return '';
@@ -32,7 +38,8 @@ export function normalizeSentence(input: string): string {
   const tokens = text
     .split(/\s+/)
     .map((token) => token.trim())
-    .filter((token) => token.length > 0 && !FILLER_WORDS.has(token));
+    .filter((token) => token.length > 0 && !FILLER_WORDS.has(token))
+    .map((token) => ASR_WORD_FIXES[token] ?? token);
 
   return tokens.join(' ');
 }
