@@ -263,8 +263,7 @@ const DAY_2_CONFIG: UnderstandConfig = {
   introImage: THESE_INTRO,
   introImageAlt: 'Smiling boy pointing at nearby apples and toys',
   introTerm: 'These are',
-  introHindi:
-    'आज हम “These are” सीखेंगे। पास की एक से ज़्यादा चीज़ों के बारे में बताना हो, तो These are बोलिए।',
+  introHindi: 'पास की ज़्यादा चीज़ों के लिए',
   introNote: '1 चीज़ = This is  •  2+ चीज़ें = These are',
   introAudio: {
     id: 'day-02-s1-intro',
