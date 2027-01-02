@@ -12,24 +12,19 @@ import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 
 import { loadProgress } from '../../storage/progress';
 
-const DAY_1_ID = 'day-01-this-is';
-const DAY_1_SECTIONS = [
-  `${DAY_1_ID}:understand`,
-  `${DAY_1_ID}:arrange`,
-  `${DAY_1_ID}:say`,
-  `${DAY_1_ID}:answer`,
-] as const;
+const LESSON_SECTIONS = ['understand', 'arrange', 'say', 'answer'] as const;
 
 interface TopicItem {
   day: number;
   title: string;
+  lessonId?: string;
   status: 'active' | 'locked';
 }
 
 const TOPICS: TopicItem[] = [
-  { day: 1, title: 'This is', status: 'active' },
-  { day: 2, title: 'That is', status: 'locked' },
-  { day: 3, title: 'These are', status: 'locked' },
+  { day: 1, title: 'This is', lessonId: 'day-01-this-is', status: 'active' },
+  { day: 2, title: 'These are', lessonId: 'day-02-these-are', status: 'active' },
+  { day: 3, title: 'That is', status: 'locked' },
   { day: 4, title: 'Those are', status: 'locked' },
   { day: 5, title: 'I am / He is / She is', status: 'locked' },
   { day: 6, title: 'I go / He goes', status: 'locked' },
@@ -116,8 +111,9 @@ function LockIcon() {
 export default function TopicsScreen() {
   const router = useRouter();
   const [query, setQuery] = useState('');
-  const [day1StepsDone, setDay1StepsDone] = useState(0);
-  const [day1Completed, setDay1Completed] = useState(false);
+  const [lessonProgress, setLessonProgress] = useState<
+    Record<string, { stepsDone: number; completed: boolean }>
+  >({});
 
   useFocusEffect(
     useCallback(() => {
@@ -125,11 +121,18 @@ export default function TopicsScreen() {
       void loadProgress().then((progress) => {
         if (!mounted) return;
         const completedSet = new Set(progress.completedSections);
-        const count = DAY_1_SECTIONS.filter((key) => completedSet.has(key)).length;
-        const isDone =
-          count === DAY_1_SECTIONS.length || Boolean(progress.lessonScores?.[DAY_1_ID]);
-        setDay1StepsDone(count);
-        setDay1Completed(isDone);
+        const map: Record<string, { stepsDone: number; completed: boolean }> = {};
+        for (const topic of TOPICS) {
+          if (!topic.lessonId) continue;
+          const count = LESSON_SECTIONS.filter((step) =>
+            completedSet.has(`${topic.lessonId}:${step}`)
+          ).length;
+          const isDone =
+            count === LESSON_SECTIONS.length ||
+            Boolean(progress.lessonScores?.[topic.lessonId]);
+          map[topic.lessonId] = { stepsDone: count, completed: isDone };
+        }
+        setLessonProgress(map);
       });
       return () => {
         mounted = false;
@@ -360,22 +363,33 @@ export default function TopicsScreen() {
 
                   {/* Right Topic Card */}
                   <View style={{ flex: 1, marginLeft: 12, marginBottom: isLast ? 0 : 14 }}>
-                    {isActive ? (
+                    {isActive && topic.lessonId ? (
                       (() => {
-                        const isInProgress = !day1Completed && day1StepsDone > 0;
-                        const statusLine = day1Completed
+                        const targetLessonId = topic.lessonId;
+                        const stats = lessonProgress[targetLessonId] ?? {
+                          stepsDone: 0,
+                          completed: false,
+                        };
+                        const isCompleted = stats.completed;
+                        const isInProgress = !isCompleted && stats.stepsDone > 0;
+                        const isDay2Partial = targetLessonId === 'day-02-these-are' && isInProgress;
+                        const statusLine = isCompleted
                           ? 'Completed'
-                          : isInProgress
-                            ? `In Progress • ${day1StepsDone}/4 steps`
-                            : 'Not started';
-                        const actionLabel = day1Completed
+                          : isDay2Partial
+                            ? 'Step 1 done • More steps soon'
+                            : isInProgress
+                              ? `In Progress • ${stats.stepsDone}/4 steps`
+                              : 'Not started';
+                        const actionLabel = isCompleted
                           ? 'Done • Review'
-                          : isInProgress
-                            ? 'Continue'
-                            : 'Active • Start';
+                          : isDay2Partial
+                            ? 'Review Step 1'
+                            : isInProgress
+                              ? 'Continue'
+                              : 'Active • Start';
                         return (
                           <TouchableOpacity
-                            onPress={() => router.push('/lesson/day-01-this-is/understand')}
+                            onPress={() => router.push(`/lesson/${targetLessonId}/understand` as never)}
                             activeOpacity={0.9}
                             accessibilityRole="button"
                             accessibilityLabel={`Day ${topic.day}: ${topic.title}. ${statusLine}. ${actionLabel}`}
@@ -419,7 +433,7 @@ export default function TopicsScreen() {
                                   fontFamily: 'Inter_500Medium',
                                   fontSize: 13,
                                   lineHeight: 18,
-                                  color: day1Completed ? '#047857' : '#5C626E',
+                                  color: isCompleted ? '#047857' : '#5C626E',
                                 }}
                               >
                                 {statusLine}
@@ -434,7 +448,7 @@ export default function TopicsScreen() {
                                 paddingBottom: 10,
                               }}
                             >
-                              {day1Completed ? (
+                              {isCompleted ? (
                                 <ActiveCheckCircle />
                               ) : (
                                 <UncheckedCircle inProgress={isInProgress} />
@@ -444,7 +458,7 @@ export default function TopicsScreen() {
                                   fontFamily: 'Inter_600SemiBold',
                                   fontSize: 13.5,
                                   lineHeight: 18,
-                                  color: day1Completed ? '#10B981' : '#4F46E5',
+                                  color: isCompleted ? '#10B981' : '#4F46E5',
                                 }}
                               >
                                 {actionLabel}

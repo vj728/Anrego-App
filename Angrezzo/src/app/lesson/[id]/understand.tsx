@@ -23,6 +23,7 @@ import {
 } from '../../../speech/tts';
 import { markSectionCompleted } from '../../../storage/progress';
 
+// Day 1 assets
 const BOY_READING = require('../../../../assets/images/lesson/boy-reading.webp');
 const DOG_PUPPY = require('../../../../assets/images/lesson/dog-puppy.webp');
 const HAND_BOOK = require('../../../../assets/images/lesson/hand-book.webp');
@@ -32,131 +33,382 @@ const BOX_IMG = require('../../../../assets/images/lesson/box.webp');
 const PEN_IMG = require('../../../../assets/images/lesson/pen.webp');
 const PHONE_IMG = require('../../../../assets/images/lesson/phone.webp');
 
+// Day 2 assets
+const THESE_INTRO = require('../../../../assets/images/lesson/these-intro.webp');
+const APPLES_IMG = require('../../../../assets/images/lesson/apples.webp');
+const FLOWERS_IMG = require('../../../../assets/images/lesson/flowers.webp');
+const SHOES_IMG = require('../../../../assets/images/lesson/shoes.webp');
+const SPOONS_IMG = require('../../../../assets/images/lesson/spoons.webp');
+const BIRDS_IMG = require('../../../../assets/images/lesson/birds.webp');
+const STARS_IMG = require('../../../../assets/images/lesson/stars.webp');
+
 const TOTAL_PAGES = 5;
 const AUTO_PLAY_DELAY_MS = 500;
 
-const SCREEN_1_AUDIO: SpeechClip = {
-  id: 'day-01-s1-intro',
-  text: 'आज हम "This is" सीखेंगे। पास की एक चीज़ के बारे में बताना हो, तो "This" बोलिए।',
-  locale: 'hi-IN',
-};
+interface ExampleRowItem {
+  readonly key: string;
+  readonly clipId: string;
+  readonly text: string;
+  readonly image?: number;
+  readonly prefix?: string;
+  readonly highlight?: string;
+  readonly suffix?: string;
+}
 
-const EX_INTRO_AUDIO: SpeechClip = {
-  id: 'day-01-s1-ex-intro',
-  text: 'अब कुछ उदाहरण सुनिए।',
-  locale: 'hi-IN',
-};
+interface RecapRowItem {
+  readonly key: string;
+  readonly clipId: string;
+  readonly badge: string;
+  readonly badgeBg: string;
+  readonly badgeColor: string;
+  readonly text: string;
+  readonly prefix?: string;
+  readonly highlightText: string;
+  readonly highlightColor: string;
+  readonly underline?: boolean;
+  readonly suffix?: string;
+}
 
-const NEG_INTRO_AUDIO: SpeechClip = {
-  id: 'day-01-s1-neg-intro',
-  text: 'नहीं बोलने के लिए, is के बाद not लगाइए। अब उदाहरण सुनिए।',
-  locale: 'hi-IN',
-};
+interface UnderstandConfig {
+  readonly id: string;
+  readonly nextStepReady: boolean;
+  readonly introImage: number;
+  readonly introImageAlt: string;
+  readonly introTerm: string;
+  readonly introHindi: string;
+  readonly introNote?: string;
+  readonly introAudio: SpeechClip;
+  readonly posFormula: string;
+  readonly posSubline: string;
+  readonly posIntroAudio: SpeechClip;
+  readonly posCards: readonly ExampleRowItem[];
+  readonly negFormulaPrefix: string;
+  readonly negFormulaHighlight: string;
+  readonly negFormulaSuffix: string;
+  readonly negSublineBefore: string;
+  readonly negSublineVerb: string;
+  readonly negSublineMid: string;
+  readonly negSublineNot: string;
+  readonly negSublineAfter: string;
+  readonly negIntroAudio: SpeechClip;
+  readonly negCards: readonly ExampleRowItem[];
+  readonly qFormulaHighlight: string;
+  readonly qFormulaSuffix: string;
+  readonly qSublineBefore: string;
+  readonly qSublineVerb: string;
+  readonly qSublineMid: string;
+  readonly qIntroAudio: SpeechClip;
+  readonly qCards: readonly ExampleRowItem[];
+  readonly recapImage: number;
+  readonly recapImageAlt: string;
+  readonly recapIntroAudio: SpeechClip;
+  readonly recapCards: readonly RecapRowItem[];
+}
 
-const Q_INTRO_AUDIO: SpeechClip = {
-  id: 'day-01-s1-q-intro',
-  text: 'सवाल पूछने के लिए, Is को सबसे आगे लाइए। अब उदाहरण सुनिए।',
-  locale: 'hi-IN',
-};
-
-const FORMS_INTRO_AUDIO: SpeechClip = {
+const SHARED_FORMS_INTRO: SpeechClip = {
   id: 'day-01-s1-forms-intro',
   text: 'एक ही वाक्य को हम तीन तरीके से बोल सकते हैं — हाँ, ना, और सवाल।',
   locale: 'hi-IN',
 };
 
-const POSITIVE_CARDS = [
-  { key: 'pos-book', clipId: 'day-01-ex-book', image: HAND_BOOK, text: 'This is a book.' },
-  { key: 'pos-pen', clipId: 'day-01-ex-pen', image: HAND_PEN, text: 'This is a pen.' },
-  { key: 'pos-cup', clipId: 'day-01-ex-cup', image: HAND_CUP, text: 'This is a cup.' },
-] as const;
+const DAY_1_CONFIG: UnderstandConfig = {
+  id: 'day-01-this-is',
+  nextStepReady: true,
+  introImage: BOY_READING,
+  introImageAlt: 'Boy reading aloud from a book',
+  introTerm: 'This',
+  introHindi: 'आज हम “This is” सीखेंगे। पास की एक चीज़ के बारे में बताना हो, तो This बोलिए।',
+  introAudio: {
+    id: 'day-01-s1-intro',
+    text: 'आज हम "This is" सीखेंगे। पास की एक चीज़ के बारे में बताना हो, तो "This" बोलिए।',
+    locale: 'hi-IN',
+  },
+  posFormula: 'This is a + ____',
+  posSubline: 'पास की चीज़ बताने के लिए उदाहरण सुनिए:',
+  posIntroAudio: {
+    id: 'day-01-s1-ex-intro',
+    text: 'अब कुछ उदाहरण सुनिए।',
+    locale: 'hi-IN',
+  },
+  posCards: [
+    { key: 'pos-book', clipId: 'day-01-ex-book', image: HAND_BOOK, text: 'This is a book.' },
+    { key: 'pos-pen', clipId: 'day-01-ex-pen', image: HAND_PEN, text: 'This is a pen.' },
+    { key: 'pos-cup', clipId: 'day-01-ex-cup', image: HAND_CUP, text: 'This is a cup.' },
+  ],
+  negFormulaPrefix: 'This is ',
+  negFormulaHighlight: 'not',
+  negFormulaSuffix: ' a + ____',
+  negSublineBefore: '“नहीं” बोलने के लिए ',
+  negSublineVerb: 'is',
+  negSublineMid: ' के बाद ',
+  negSublineNot: 'not',
+  negSublineAfter: ' लगाइए:',
+  negIntroAudio: {
+    id: 'day-01-s1-neg-intro',
+    text: 'नहीं बोलने के लिए, is के बाद not लगाइए। अब उदाहरण सुनिए।',
+    locale: 'hi-IN',
+  },
+  negCards: [
+    {
+      key: 'neg-cat',
+      clipId: 'day-01-form-neg',
+      image: DOG_PUPPY,
+      prefix: 'This is ',
+      highlight: 'not',
+      suffix: ' a cat.',
+      text: 'This is not a cat.',
+    },
+    {
+      key: 'neg-bag',
+      clipId: 'day-01-s3-en-05',
+      image: BOX_IMG,
+      prefix: 'This is ',
+      highlight: 'not',
+      suffix: ' a bag.',
+      text: 'This is not a bag.',
+    },
+    {
+      key: 'neg-book',
+      clipId: 'day-01-s3-en-06',
+      image: PEN_IMG,
+      prefix: 'This is ',
+      highlight: 'not',
+      suffix: ' a book.',
+      text: 'This is not a book.',
+    },
+  ],
+  qFormulaHighlight: 'Is this',
+  qFormulaSuffix: ' a + ____?',
+  qSublineBefore: 'सवाल के लिए ',
+  qSublineVerb: 'Is',
+  qSublineMid: ' को आगे लाइए और आखिर में ',
+  qIntroAudio: {
+    id: 'day-01-s1-q-intro',
+    text: 'सवाल पूछने के लिए, Is को सबसे आगे लाइए। अब उदाहरण सुनिए।',
+    locale: 'hi-IN',
+  },
+  qCards: [
+    {
+      key: 'q-dog',
+      clipId: 'day-01-form-q',
+      image: DOG_PUPPY,
+      highlight: 'Is this',
+      suffix: ' a dog?',
+      text: 'Is this a dog?',
+    },
+    {
+      key: 'q-phone',
+      clipId: 'day-01-s3-en-08',
+      image: PHONE_IMG,
+      highlight: 'Is this',
+      suffix: ' a phone?',
+      text: 'Is this a phone?',
+    },
+    {
+      key: 'q-box',
+      clipId: 'day-01-s3-en-10',
+      image: BOX_IMG,
+      highlight: 'Is this',
+      suffix: ' a box?',
+      text: 'Is this a box?',
+    },
+  ],
+  recapImage: DOG_PUPPY,
+  recapImageAlt: 'Friendly golden puppy',
+  recapIntroAudio: SHARED_FORMS_INTRO,
+  recapCards: [
+    {
+      key: 'form-pos',
+      clipId: 'day-01-form-pos',
+      badge: 'हाँ • POSITIVE',
+      badgeBg: '#D1FAE5',
+      badgeColor: '#065F46',
+      text: 'This is a dog.',
+      prefix: 'This ',
+      highlightText: 'is',
+      highlightColor: '#047857',
+      suffix: ' a dog.',
+    },
+    {
+      key: 'form-neg',
+      clipId: 'day-01-form-neg',
+      badge: 'ना • NEGATIVE',
+      badgeBg: '#FEE2E2',
+      badgeColor: '#991B1B',
+      text: 'This is not a cat.',
+      prefix: 'This is ',
+      highlightText: 'not',
+      highlightColor: '#B91C1C',
+      underline: true,
+      suffix: ' a cat.',
+    },
+    {
+      key: 'form-q',
+      clipId: 'day-01-form-q',
+      badge: 'सवाल • QUESTION',
+      badgeBg: '#FEF3C7',
+      badgeColor: '#92400E',
+      text: 'Is this a dog?',
+      highlightText: 'Is this',
+      highlightColor: '#B45309',
+      underline: true,
+      suffix: ' a dog?',
+    },
+  ],
+};
 
-const NEGATIVE_CARDS = [
-  {
-    key: 'neg-cat',
-    clipId: 'day-01-form-neg',
-    image: DOG_PUPPY,
-    prefix: 'This is ',
-    highlight: 'not',
-    suffix: ' a cat.',
-    text: 'This is not a cat.',
+const DAY_2_CONFIG: UnderstandConfig = {
+  id: 'day-02-these-are',
+  nextStepReady: false,
+  introImage: THESE_INTRO,
+  introImageAlt: 'Smiling boy pointing at nearby apples and toys',
+  introTerm: 'These are',
+  introHindi:
+    'आज हम “These are” सीखेंगे। पास की एक से ज़्यादा चीज़ों के बारे में बताना हो, तो These are बोलिए।',
+  introNote: '1 चीज़ = This is  •  2+ चीज़ें = These are',
+  introAudio: {
+    id: 'day-02-s1-intro',
+    text: 'आज हम "These are" सीखेंगे। पास की एक से ज़्यादा चीज़ों के बारे में बताना हो, तो These are बोलिए।',
+    locale: 'hi-IN',
   },
-  {
-    key: 'neg-bag',
-    clipId: 'day-01-s3-en-05',
-    image: BOX_IMG,
-    prefix: 'This is ',
-    highlight: 'not',
-    suffix: ' a bag.',
-    text: 'This is not a bag.',
+  posFormula: 'These are + ____',
+  posSubline: 'पास की ज़्यादा चीज़ों के लिए are लगाइए — यहाँ “a” नहीं लगता:',
+  posIntroAudio: {
+    id: 'day-02-s1-pos-intro',
+    text: 'पास की ज़्यादा चीज़ों के लिए are लगाइए। यहाँ "a" नहीं लगता। अब उदाहरण सुनिए।',
+    locale: 'hi-IN',
   },
-  {
-    key: 'neg-book',
-    clipId: 'day-01-s3-en-06',
-    image: PEN_IMG,
-    prefix: 'This is ',
-    highlight: 'not',
-    suffix: ' a book.',
-    text: 'This is not a book.',
+  posCards: [
+    { key: 'd2-pos-1', clipId: 'day-02-s1-pos-01', image: APPLES_IMG, text: 'These are apples.' },
+    { key: 'd2-pos-2', clipId: 'day-02-s1-pos-02', image: FLOWERS_IMG, text: 'These are flowers.' },
+    { key: 'd2-pos-3', clipId: 'day-02-s1-pos-03', image: SHOES_IMG, text: 'These are shoes.' },
+  ],
+  negFormulaPrefix: 'These are ',
+  negFormulaHighlight: 'not',
+  negFormulaSuffix: ' + ____',
+  negSublineBefore: '“नहीं” बोलने के लिए ',
+  negSublineVerb: 'are',
+  negSublineMid: ' के बाद ',
+  negSublineNot: 'not',
+  negSublineAfter: ' लगाइए:',
+  negIntroAudio: {
+    id: 'day-02-s1-neg-intro',
+    text: 'नहीं बोलने के लिए, are के बाद not लगाइए। अब उदाहरण सुनिए।',
+    locale: 'hi-IN',
   },
-] as const;
+  negCards: [
+    {
+      key: 'd2-neg-1',
+      clipId: 'day-02-s1-neg-01',
+      image: APPLES_IMG,
+      prefix: 'These are ',
+      highlight: 'not',
+      suffix: ' balls.',
+      text: 'These are not balls.',
+    },
+    {
+      key: 'd2-neg-2',
+      clipId: 'day-02-s1-neg-02',
+      image: SPOONS_IMG,
+      prefix: 'These are ',
+      highlight: 'not',
+      suffix: ' plates.',
+      text: 'These are not plates.',
+    },
+    {
+      key: 'd2-neg-3',
+      clipId: 'day-02-s1-neg-03',
+      image: SHOES_IMG,
+      prefix: 'These are ',
+      highlight: 'not',
+      suffix: ' socks.',
+      text: 'These are not socks.',
+    },
+  ],
+  qFormulaHighlight: 'Are these',
+  qFormulaSuffix: ' + ____?',
+  qSublineBefore: 'सवाल के लिए ',
+  qSublineVerb: 'Are',
+  qSublineMid: ' को आगे लाइए और आखिर में ',
+  qIntroAudio: {
+    id: 'day-02-s1-q-intro',
+    text: 'सवाल पूछने के लिए, Are को सबसे आगे लाइए। अब उदाहरण सुनिए।',
+    locale: 'hi-IN',
+  },
+  qCards: [
+    {
+      key: 'd2-q-1',
+      clipId: 'day-02-s1-q-01',
+      image: BIRDS_IMG,
+      highlight: 'Are these',
+      suffix: ' birds?',
+      text: 'Are these birds?',
+    },
+    {
+      key: 'd2-q-2',
+      clipId: 'day-02-s1-q-02',
+      image: SPOONS_IMG,
+      highlight: 'Are these',
+      suffix: ' spoons?',
+      text: 'Are these spoons?',
+    },
+    {
+      key: 'd2-q-3',
+      clipId: 'day-02-s1-q-03',
+      image: STARS_IMG,
+      highlight: 'Are these',
+      suffix: ' stars?',
+      text: 'Are these stars?',
+    },
+  ],
+  recapImage: BIRDS_IMG,
+  recapImageAlt: 'Three friendly cartoon birds on a branch',
+  recapIntroAudio: SHARED_FORMS_INTRO,
+  recapCards: [
+    {
+      key: 'd2-form-pos',
+      clipId: 'day-02-s1-form-pos',
+      badge: 'हाँ • POSITIVE',
+      badgeBg: '#D1FAE5',
+      badgeColor: '#065F46',
+      text: 'These are birds.',
+      prefix: 'These ',
+      highlightText: 'are',
+      highlightColor: '#047857',
+      suffix: ' birds.',
+    },
+    {
+      key: 'd2-form-neg',
+      clipId: 'day-02-s1-form-neg',
+      badge: 'ना • NEGATIVE',
+      badgeBg: '#FEE2E2',
+      badgeColor: '#991B1B',
+      text: 'These are not stars.',
+      prefix: 'These are ',
+      highlightText: 'not',
+      highlightColor: '#B91C1C',
+      underline: true,
+      suffix: ' stars.',
+    },
+    {
+      key: 'd2-form-q',
+      clipId: 'day-02-s1-q-01',
+      badge: 'सवाल • QUESTION',
+      badgeBg: '#FEF3C7',
+      badgeColor: '#92400E',
+      text: 'Are these birds?',
+      highlightText: 'Are these',
+      highlightColor: '#B45309',
+      underline: true,
+      suffix: ' birds?',
+    },
+  ],
+};
 
-const QUESTION_CARDS = [
-  {
-    key: 'q-dog',
-    clipId: 'day-01-form-q',
-    image: DOG_PUPPY,
-    highlight: 'Is this',
-    suffix: ' a dog?',
-    text: 'Is this a dog?',
-  },
-  {
-    key: 'q-phone',
-    clipId: 'day-01-s3-en-08',
-    image: PHONE_IMG,
-    highlight: 'Is this',
-    suffix: ' a phone?',
-    text: 'Is this a phone?',
-  },
-  {
-    key: 'q-box',
-    clipId: 'day-01-s3-en-10',
-    image: BOX_IMG,
-    highlight: 'Is this',
-    suffix: ' a box?',
-    text: 'Is this a box?',
-  },
-] as const;
-
-const THREE_FORM_CARDS = [
-  {
-    key: 'form-pos',
-    clipId: 'day-01-form-pos',
-    badge: 'हाँ • POSITIVE',
-    badgeBg: '#D1FAE5',
-    badgeColor: '#065F46',
-    text: 'This is a dog.',
-    highlight: 'pos' as const,
-  },
-  {
-    key: 'form-neg',
-    clipId: 'day-01-form-neg',
-    badge: 'ना • NEGATIVE',
-    badgeBg: '#FEE2E2',
-    badgeColor: '#991B1B',
-    text: 'This is not a cat.',
-    highlight: 'neg' as const,
-  },
-  {
-    key: 'form-q',
-    clipId: 'day-01-form-q',
-    badge: 'सवाल • QUESTION',
-    badgeBg: '#FEF3C7',
-    badgeColor: '#92400E',
-    text: 'Is this a dog?',
-    highlight: 'q' as const,
-  },
-] as const;
+const UNDERSTAND_CONFIGS: Record<string, UnderstandConfig> = {
+  'day-01-this-is': DAY_1_CONFIG,
+  'day-02-these-are': DAY_2_CONFIG,
+};
 
 /**
  * Single audio state guarantees two rows or buttons can never animate at once.
@@ -172,12 +424,6 @@ type ActiveAudio =
   | { source: 'screen5-all'; activeRowKey: string }
   | { source: 'screen5-row'; activeRowKey: string }
   | null;
-
-type ExampleRowItem = {
-  readonly key: string;
-  readonly clipId: string;
-  readonly text: string;
-};
 
 function BackArrowIcon() {
   return (
@@ -211,6 +457,7 @@ export default function UnderstandScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const lessonId = typeof id === 'string' && id.length > 0 ? id : 'day-01-this-is';
+  const config = UNDERSTAND_CONFIGS[lessonId] ?? DAY_1_CONFIG;
   const windowDims = useWindowDimensions();
 
   const pagerRef = useRef<ScrollView>(null);
@@ -242,22 +489,22 @@ export default function UnderstandScreen() {
     autoPlayedPagesRef.current.add(0);
     setActiveAudio({ source: 'screen1' });
     speakText(
-      SCREEN_1_AUDIO.text,
-      SCREEN_1_AUDIO.locale,
+      config.introAudio.text,
+      config.introAudio.locale,
       false,
       () => {
         setActiveAudio((prev) => (prev?.source === 'screen1' ? null : prev));
       },
-      SCREEN_1_AUDIO.id
+      config.introAudio.id
     );
-  }, [clearAutoPlayTimer]);
+  }, [clearAutoPlayTimer, config.introAudio]);
 
   const playListSequence = useCallback(
     (
       pageIndex: number,
       source: 'screen2-all' | 'screen3-all' | 'screen4-all' | 'screen5-all',
       introClip: SpeechClip,
-      items: readonly ExampleRowItem[]
+      items: readonly { readonly key: string; readonly clipId: string; readonly text: string }[]
     ) => {
       clearAutoPlayTimer();
       autoPlayedPagesRef.current.add(pageIndex);
@@ -288,23 +535,23 @@ export default function UnderstandScreen() {
   );
 
   const playScreen2Sequence = useCallback(
-    () => playListSequence(1, 'screen2-all', EX_INTRO_AUDIO, POSITIVE_CARDS),
-    [playListSequence]
+    () => playListSequence(1, 'screen2-all', config.posIntroAudio, config.posCards),
+    [config.posCards, config.posIntroAudio, playListSequence]
   );
 
   const playScreen3Sequence = useCallback(
-    () => playListSequence(2, 'screen3-all', NEG_INTRO_AUDIO, NEGATIVE_CARDS),
-    [playListSequence]
+    () => playListSequence(2, 'screen3-all', config.negIntroAudio, config.negCards),
+    [config.negCards, config.negIntroAudio, playListSequence]
   );
 
   const playScreen4Sequence = useCallback(
-    () => playListSequence(3, 'screen4-all', Q_INTRO_AUDIO, QUESTION_CARDS),
-    [playListSequence]
+    () => playListSequence(3, 'screen4-all', config.qIntroAudio, config.qCards),
+    [config.qCards, config.qIntroAudio, playListSequence]
   );
 
   const playScreen5Sequence = useCallback(
-    () => playListSequence(4, 'screen5-all', FORMS_INTRO_AUDIO, THREE_FORM_CARDS),
-    [playListSequence]
+    () => playListSequence(4, 'screen5-all', config.recapIntroAudio, config.recapCards),
+    [config.recapCards, config.recapIntroAudio, playListSequence]
   );
 
   useFocusEffect(
@@ -385,7 +632,7 @@ export default function UnderstandScreen() {
       pageIndex: number,
       rowSource: 'screen2-row' | 'screen3-row' | 'screen4-row' | 'screen5-row',
       allSource: 'screen2-all' | 'screen3-all' | 'screen4-all' | 'screen5-all',
-      item: ExampleRowItem
+      item: { readonly key: string; readonly clipId: string; readonly text: string }
     ) => {
       const isThisRowPlaying =
         (activeAudio?.source === rowSource || activeAudio?.source === allSource) &&
@@ -464,7 +711,7 @@ export default function UnderstandScreen() {
       goToPage(activePage + 1);
       return;
     }
-    await markSectionCompleted(`${lessonId}:understand`);
+    await markSectionCompleted(`${config.id}:understand`);
     setShowBreather(true);
   };
 
@@ -477,8 +724,14 @@ export default function UnderstandScreen() {
     return (
       <StepBreatherCard
         completedStep={1}
+        nextLabelOverride={config.nextStepReady ? undefined : 'Steps 2–4 coming soon'}
+        buttonLabelOverride={config.nextStepReady ? undefined : 'Back to Topics'}
         onContinue={() => {
-          router.push(`/lesson/${lessonId}/arrange` as never);
+          if (config.nextStepReady) {
+            router.push(`/lesson/${config.id}/arrange` as never);
+          } else {
+            router.replace('/(tabs)/topics');
+          }
         }}
       />
     );
@@ -552,7 +805,7 @@ export default function UnderstandScreen() {
           onMomentumScrollEnd={handleMomentumScrollEnd}
           style={{ flex: 1 }}
         >
-          {/* Card 1: Intro ("This") */}
+          {/* Card 1: Intro */}
           <View
             style={{
               width: pageWidth,
@@ -563,13 +816,13 @@ export default function UnderstandScreen() {
           >
             <View style={{ alignItems: 'center', marginBottom: 24 }}>
               <Image
-                source={BOY_READING}
+                source={config.introImage}
                 style={{ width: 216, height: 216 }}
                 contentFit="contain"
                 cachePolicy="memory-disk"
                 priority="high"
                 transition={0}
-                accessibilityLabel="Boy reading aloud from a book"
+                accessibilityLabel={config.introImageAlt}
               />
             </View>
 
@@ -602,19 +855,19 @@ export default function UnderstandScreen() {
                 <Text
                   style={{
                     fontFamily: 'Outfit_700Bold',
-                    fontSize: 34,
-                    lineHeight: 40,
+                    fontSize: 32,
+                    lineHeight: 38,
                     letterSpacing: -0.5,
                     color: '#4338CA',
                   }}
                 >
-                  This
+                  {config.introTerm}
                 </Text>
               </View>
               <Text
                 style={{
                   marginTop: 14,
-                  marginBottom: 20,
+                  marginBottom: config.introNote ? 8 : 20,
                   fontFamily: 'NotoSansDevanagari_500Medium',
                   fontSize: 16,
                   lineHeight: 26,
@@ -622,8 +875,22 @@ export default function UnderstandScreen() {
                   textAlign: 'center',
                 }}
               >
-                आज हम &ldquo;This is&rdquo; सीखेंगे। पास की एक चीज़ के बारे में बताना हो, तो This बोलिए।
+                {config.introHindi}
               </Text>
+              {config.introNote ? (
+                <Text
+                  style={{
+                    marginBottom: 18,
+                    fontFamily: 'Inter_600SemiBold',
+                    fontSize: 13.5,
+                    lineHeight: 19,
+                    color: '#4338CA',
+                    textAlign: 'center',
+                  }}
+                >
+                  {config.introNote}
+                </Text>
+              ) : null}
               <ListenButton
                 centered
                 active={activeAudio?.source === 'screen1'}
@@ -632,7 +899,7 @@ export default function UnderstandScreen() {
             </View>
           </View>
 
-          {/* Card 2: Positive ("This is a + ____") + 3 examples */}
+          {/* Card 2: Positive */}
           <View
             style={{
               width: pageWidth,
@@ -682,7 +949,7 @@ export default function UnderstandScreen() {
                     color: '#065F46',
                   }}
                 >
-                  This is a + ____
+                  {config.posFormula}
                 </Text>
               </View>
 
@@ -696,12 +963,12 @@ export default function UnderstandScreen() {
                   textAlign: 'center',
                 }}
               >
-                पास की चीज़ बताने के लिए उदाहरण सुनिए:
+                {config.posSubline}
               </Text>
             </View>
 
             <View style={{ gap: 12 }}>
-              {POSITIVE_CARDS.map((card) => {
+              {config.posCards.map((card) => {
                 const isSpeaking =
                   (activeAudio?.source === 'screen2-all' ||
                     activeAudio?.source === 'screen2-row') &&
@@ -765,7 +1032,7 @@ export default function UnderstandScreen() {
             </View>
           </View>
 
-          {/* Card 3: Negative ("This is not a + ____") + 3 examples */}
+          {/* Card 3: Negative */}
           <View
             style={{
               width: pageWidth,
@@ -815,8 +1082,11 @@ export default function UnderstandScreen() {
                     color: '#181A1F',
                   }}
                 >
-                  This is{' '}
-                  <Text style={{ color: '#B91C1C', textDecorationLine: 'underline' }}>not</Text> a + ____
+                  {config.negFormulaPrefix}
+                  <Text style={{ color: '#B91C1C', textDecorationLine: 'underline' }}>
+                    {config.negFormulaHighlight}
+                  </Text>
+                  {config.negFormulaSuffix}
                 </Text>
               </View>
 
@@ -830,12 +1100,20 @@ export default function UnderstandScreen() {
                   textAlign: 'center',
                 }}
               >
-                &ldquo;नहीं&rdquo; बोलने के लिए <Text style={{ fontFamily: 'Outfit_700Bold', color: '#B91C1C' }}>is</Text> के बाद <Text style={{ fontFamily: 'Outfit_700Bold', color: '#B91C1C' }}>not</Text> लगाइए:
+                {config.negSublineBefore}
+                <Text style={{ fontFamily: 'Outfit_700Bold', color: '#B91C1C' }}>
+                  {config.negSublineVerb}
+                </Text>
+                {config.negSublineMid}
+                <Text style={{ fontFamily: 'Outfit_700Bold', color: '#B91C1C' }}>
+                  {config.negSublineNot}
+                </Text>
+                {config.negSublineAfter}
               </Text>
             </View>
 
             <View style={{ gap: 12 }}>
-              {NEGATIVE_CARDS.map((card) => {
+              {config.negCards.map((card) => {
                 const isSpeaking =
                   (activeAudio?.source === 'screen3-all' ||
                     activeAudio?.source === 'screen3-row') &&
@@ -903,7 +1181,7 @@ export default function UnderstandScreen() {
             </View>
           </View>
 
-          {/* Card 4: Question ("Is this a + ____?") + 3 examples */}
+          {/* Card 4: Question */}
           <View
             style={{
               width: pageWidth,
@@ -953,7 +1231,10 @@ export default function UnderstandScreen() {
                     color: '#181A1F',
                   }}
                 >
-                  <Text style={{ color: '#B45309', textDecorationLine: 'underline' }}>Is this</Text> a + ____?
+                  <Text style={{ color: '#B45309', textDecorationLine: 'underline' }}>
+                    {config.qFormulaHighlight}
+                  </Text>
+                  {config.qFormulaSuffix}
                 </Text>
               </View>
 
@@ -967,12 +1248,17 @@ export default function UnderstandScreen() {
                   textAlign: 'center',
                 }}
               >
-                सवाल के लिए <Text style={{ fontFamily: 'Outfit_700Bold', color: '#B45309' }}>Is</Text> को आगे लाइए और आखिर में <Text style={{ fontFamily: 'Outfit_700Bold', color: '#B45309' }}>?</Text> लगाइए:
+                {config.qSublineBefore}
+                <Text style={{ fontFamily: 'Outfit_700Bold', color: '#B45309' }}>
+                  {config.qSublineVerb}
+                </Text>
+                {config.qSublineMid}
+                <Text style={{ fontFamily: 'Outfit_700Bold', color: '#B45309' }}>?</Text> लगाइए:
               </Text>
             </View>
 
             <View style={{ gap: 12 }}>
-              {QUESTION_CARDS.map((card) => {
+              {config.qCards.map((card) => {
                 const isSpeaking =
                   (activeAudio?.source === 'screen4-all' ||
                     activeAudio?.source === 'screen4-row') &&
@@ -1064,18 +1350,18 @@ export default function UnderstandScreen() {
 
             <View style={{ alignItems: 'center', marginBottom: 16 }}>
               <Image
-                source={DOG_PUPPY}
-                style={{ width: 138, height: 138 }}
+                source={config.recapImage}
+                style={{ width: 148, height: 148 }}
                 contentFit="contain"
                 cachePolicy="memory-disk"
                 priority="high"
                 transition={0}
-                accessibilityLabel="Friendly golden puppy"
+                accessibilityLabel={config.recapImageAlt}
               />
             </View>
 
             <View style={{ gap: 12 }}>
-              {THREE_FORM_CARDS.map((card) => {
+              {config.recapCards.map((card) => {
                 const isSpeaking =
                   (activeAudio?.source === 'screen5-all' ||
                     activeAudio?.source === 'screen5-row') &&
@@ -1128,40 +1414,25 @@ export default function UnderstandScreen() {
                           {card.badge}
                         </Text>
                       </View>
-                      {card.highlight === 'neg' ? (
+                      <Text
+                        style={{
+                          fontFamily: 'Outfit_700Bold',
+                          fontSize: 19,
+                          lineHeight: 24,
+                          color: isSpeaking ? '#312E81' : '#181A1F',
+                        }}
+                      >
+                        {card.prefix ?? ''}
                         <Text
                           style={{
-                            fontFamily: 'Outfit_700Bold',
-                            fontSize: 19,
-                            lineHeight: 24,
-                            color: isSpeaking ? '#312E81' : '#181A1F',
+                            color: card.highlightColor,
+                            textDecorationLine: card.underline ? 'underline' : 'none',
                           }}
                         >
-                          This is <Text style={{ color: '#B91C1C', textDecorationLine: 'underline' }}>not</Text> a cat.
+                          {card.highlightText}
                         </Text>
-                      ) : card.highlight === 'q' ? (
-                        <Text
-                          style={{
-                            fontFamily: 'Outfit_700Bold',
-                            fontSize: 19,
-                            lineHeight: 24,
-                            color: isSpeaking ? '#312E81' : '#181A1F',
-                          }}
-                        >
-                          <Text style={{ color: '#B45309', textDecorationLine: 'underline' }}>Is this</Text> a dog?
-                        </Text>
-                      ) : (
-                        <Text
-                          style={{
-                            fontFamily: 'Outfit_700Bold',
-                            fontSize: 19,
-                            lineHeight: 24,
-                            color: isSpeaking ? '#312E81' : '#181A1F',
-                          }}
-                        >
-                          This <Text style={{ color: '#047857' }}>is</Text> a dog.
-                        </Text>
-                      )}
+                        {card.suffix ?? ''}
+                      </Text>
                     </View>
                     <PlayCircleIndicator active={isSpeaking} size={36} />
                   </TouchableOpacity>
@@ -1215,7 +1486,9 @@ export default function UnderstandScreen() {
           onPress={() => void handlePrimaryPress()}
           activeOpacity={0.88}
           accessibilityRole="button"
-          accessibilityLabel={activePage < TOTAL_PAGES - 1 ? 'Next' : 'Start'}
+          accessibilityLabel={
+            activePage < TOTAL_PAGES - 1 ? 'Next' : config.nextStepReady ? 'Start' : 'Done'
+          }
           style={{
             width: '100%',
             alignSelf: 'stretch',
@@ -1244,7 +1517,7 @@ export default function UnderstandScreen() {
               textAlignVertical: 'center',
             }}
           >
-            {activePage < TOTAL_PAGES - 1 ? 'Next' : 'Start'}
+            {activePage < TOTAL_PAGES - 1 ? 'Next' : config.nextStepReady ? 'Start' : 'Done'}
           </Text>
           <NextArrowIcon />
         </TouchableOpacity>

@@ -68,14 +68,23 @@ function NextArrowIcon() {
 interface StepBreatherCardProps {
   completedStep: BreatherStep;
   onContinue: () => void;
+  nextLabelOverride?: string;
+  buttonLabelOverride?: string;
 }
 
 /**
  * Simple manual checkpoint shown between lesson steps (1→2, 2→3, 3→4).
  * Plays one soft chime on mount and advances only when the user taps Continue.
  */
-export function StepBreatherCard({ completedStep, onContinue }: StepBreatherCardProps) {
+export function StepBreatherCard({
+  completedStep,
+  onContinue,
+  nextLabelOverride,
+  buttonLabelOverride,
+}: StepBreatherCardProps) {
   const copy = BREATHER_COPY[completedStep];
+  const nextLabel = nextLabelOverride ?? copy.nextLabel;
+  const buttonLabel = buttonLabelOverride ?? 'Continue';
 
   const cardOpacity = useSharedValue(0);
   const cardScale = useSharedValue(0.95);
@@ -222,7 +231,7 @@ export function StepBreatherCard({ completedStep, onContinue }: StepBreatherCard
               textAlign: 'center',
             }}
           >
-            {copy.nextLabel}
+            {nextLabel}
           </Text>
         </Reanimated.View>
       </View>
@@ -238,7 +247,7 @@ export function StepBreatherCard({ completedStep, onContinue }: StepBreatherCard
           onPress={handleContinue}
           activeOpacity={0.88}
           accessibilityRole="button"
-          accessibilityLabel={`Continue. ${copy.nextLabel}`}
+          accessibilityLabel={`${buttonLabel}. ${nextLabel}`}
           style={{
             width: '100%',
             alignSelf: 'stretch',
@@ -267,7 +276,7 @@ export function StepBreatherCard({ completedStep, onContinue }: StepBreatherCard
               textAlignVertical: 'center',
             }}
           >
-            Continue
+            {buttonLabel}
           </Text>
           <NextArrowIcon />
         </TouchableOpacity>

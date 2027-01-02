@@ -109,6 +109,21 @@ const RECORDED_CLIPS: Record<string, number> = {
   'day-01-s1-q-intro': require('../../assets/audio/day-01/day-01-s1-q-intro.mp3'),
   'day-01-s1-forms-intro': require('../../assets/audio/day-01/day-01-s1-forms-intro.mp3'),
   'day-01-arr-intro': require('../../assets/audio/day-01/day-01-arr-intro.mp3'),
+  'day-02-s1-intro': require('../../assets/audio/day-02/day-02-s1-intro.mp3'),
+  'day-02-s1-pos-intro': require('../../assets/audio/day-02/day-02-s1-pos-intro.mp3'),
+  'day-02-s1-neg-intro': require('../../assets/audio/day-02/day-02-s1-neg-intro.mp3'),
+  'day-02-s1-q-intro': require('../../assets/audio/day-02/day-02-s1-q-intro.mp3'),
+  'day-02-s1-pos-01': require('../../assets/audio/day-02/day-02-s1-pos-01.mp3'),
+  'day-02-s1-pos-02': require('../../assets/audio/day-02/day-02-s1-pos-02.mp3'),
+  'day-02-s1-pos-03': require('../../assets/audio/day-02/day-02-s1-pos-03.mp3'),
+  'day-02-s1-neg-01': require('../../assets/audio/day-02/day-02-s1-neg-01.mp3'),
+  'day-02-s1-neg-02': require('../../assets/audio/day-02/day-02-s1-neg-02.mp3'),
+  'day-02-s1-neg-03': require('../../assets/audio/day-02/day-02-s1-neg-03.mp3'),
+  'day-02-s1-q-01': require('../../assets/audio/day-02/day-02-s1-q-01.mp3'),
+  'day-02-s1-q-02': require('../../assets/audio/day-02/day-02-s1-q-02.mp3'),
+  'day-02-s1-q-03': require('../../assets/audio/day-02/day-02-s1-q-03.mp3'),
+  'day-02-s1-form-pos': require('../../assets/audio/day-02/day-02-s1-form-pos.mp3'),
+  'day-02-s1-form-neg': require('../../assets/audio/day-02/day-02-s1-form-neg.mp3'),
 };
 
 const SEQUENCE_GAP_MS = 200;
