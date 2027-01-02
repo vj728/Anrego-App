@@ -1,7 +1,14 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -11,13 +18,33 @@ import type { TimePeriod } from '../types/pack';
 
 const CELEBRATION_IMAGE = require('../../assets/images/wel-screen-img-6.webp');
 
+const ITEM_HEIGHT = 48;
+const VISIBLE_ROWS = 3;
+const WHEEL_HEIGHT = ITEM_HEIGHT * VISIBLE_ROWS;
+
+const HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+const MINUTES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55] as const;
+
+const QUICK_PRESETS: readonly {
+  label: string;
+  hour: number;
+  minute: number;
+  period: TimePeriod;
+}[] = [
+  { label: '7 AM', hour: 7, minute: 0, period: 'AM' },
+  { label: '9 AM', hour: 9, minute: 0, period: 'AM' },
+  { label: '7 PM', hour: 7, minute: 0, period: 'PM' },
+  { label: '8 PM', hour: 8, minute: 0, period: 'PM' },
+];
+
 function wrapHour(h: number): number {
   const mod = ((h - 1) % 12 + 12) % 12;
   return mod + 1;
 }
 
-function wrapMinute(m: number): number {
-  return ((m % 60) + 60) % 60;
+function snapMinuteToFive(m: number): number {
+  const normalized = ((m % 60) + 60) % 60;
+  return (Math.round(normalized / 5) * 5) % 60;
 }
 
 function pad2(n: number): string {
@@ -38,95 +65,155 @@ function BackArrowIcon() {
   );
 }
 
-function ChevronIcon({ direction }: { direction: 'up' | 'down' }) {
-  return (
-    <Svg width={14} height={8} viewBox="0 0 16 10" fill="none">
-      <Path
-        d={direction === 'up' ? 'M3 7.5L8 2.5L13 7.5' : 'M3 2.5L8 7.5L13 2.5'}
-        stroke="#D1D5DF"
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
+interface WheelColumnProps {
+  values: readonly number[];
+  selectedValue: number;
+  formatValue?: (val: number) => string;
+  onSelect: (val: number) => void;
+  accessibilityLabel: string;
 }
 
-function TimeValueControl({
-  display,
-  onStep,
+function WheelColumn({
+  values,
+  selectedValue,
+  formatValue = (v) => String(v),
+  onSelect,
   accessibilityLabel,
-}: {
-  display: string;
-  onStep: (delta: number) => void;
-  accessibilityLabel: string;
-}) {
-  const dragAccumRef = useRef(0);
-  const lastStepAtRef = useRef(0);
+}: WheelColumnProps) {
+  const scrollRef = useRef<ScrollView>(null);
+  const activeIdx = Math.max(0, values.indexOf(selectedValue));
+  const lastIndexRef = useRef(activeIdx);
+  const isUserScrollingRef = useRef(false);
+  const hasMountedRef = useRef(false);
 
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_evt, gs) =>
-          Math.abs(gs.dy) > 8 && Math.abs(gs.dy) > Math.abs(gs.dx),
-        onPanResponderGrant: () => {
-          dragAccumRef.current = 0;
-        },
-        onPanResponderMove: (_evt, gs) => {
-          const threshold = 24;
-          const deltaSteps = Math.trunc((dragAccumRef.current - gs.dy) / threshold);
-          if (deltaSteps !== 0) {
-            const now = Date.now();
-            if (now - lastStepAtRef.current >= 35) {
-              dragAccumRef.current -= deltaSteps * threshold;
-              lastStepAtRef.current = now;
-              onStep(deltaSteps);
-            }
-          }
-        },
-      }),
-    [onStep]
+  // Scroll wheel smoothly whenever value changes externally (initial load or preset tap).
+  useEffect(() => {
+    const targetIdx = Math.max(0, values.indexOf(selectedValue));
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      lastIndexRef.current = targetIdx;
+      requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: targetIdx * ITEM_HEIGHT, animated: false });
+      });
+      return;
+    }
+    if (!isUserScrollingRef.current && targetIdx !== lastIndexRef.current) {
+      lastIndexRef.current = targetIdx;
+      scrollRef.current?.scrollTo({ y: targetIdx * ITEM_HEIGHT, animated: true });
+    }
+  }, [selectedValue, values]);
+
+  const commitIndex = useCallback(
+    (offsetY: number, emitFinal: boolean) => {
+      const rawIdx = Math.round(offsetY / ITEM_HEIGHT);
+      const clampedIdx = Math.max(0, Math.min(values.length - 1, rawIdx));
+      if (clampedIdx !== lastIndexRef.current) {
+        lastIndexRef.current = clampedIdx;
+        playUiTick();
+        onSelect(values[clampedIdx]);
+      } else if (emitFinal && values[clampedIdx] !== selectedValue) {
+        onSelect(values[clampedIdx]);
+      }
+    },
+    [onSelect, selectedValue, values]
+  );
+
+  const handleScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (!isUserScrollingRef.current) return;
+      commitIndex(e.nativeEvent.contentOffset.y, false);
+    },
+    [commitIndex]
+  );
+
+  const handleScrollBeginDrag = useCallback(() => {
+    isUserScrollingRef.current = true;
+  }, []);
+
+  const handleMomentumScrollEnd = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      commitIndex(e.nativeEvent.contentOffset.y, true);
+      isUserScrollingRef.current = false;
+    },
+    [commitIndex]
+  );
+
+  const handleScrollEndDrag = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const vy = Math.abs(e.nativeEvent.velocity?.y ?? 0);
+      if (vy < 0.05) {
+        commitIndex(e.nativeEvent.contentOffset.y, true);
+        isUserScrollingRef.current = false;
+      }
+    },
+    [commitIndex]
+  );
+
+  const handleTapItem = useCallback(
+    (index: number) => {
+      isUserScrollingRef.current = false;
+      scrollRef.current?.scrollTo({ y: index * ITEM_HEIGHT, animated: true });
+      if (index !== lastIndexRef.current) {
+        lastIndexRef.current = index;
+        playUiTick();
+        onSelect(values[index]);
+      }
+    },
+    [onSelect, values]
   );
 
   return (
     <View
-      {...panResponder.panHandlers}
-      style={{ alignItems: 'center', minWidth: 66 }}
+      accessibilityLabel={accessibilityLabel}
+      style={{ width: 78, height: WHEEL_HEIGHT, overflow: 'hidden' }}
     >
-      <TouchableOpacity
-        onPress={() => onStep(1)}
-        activeOpacity={0.5}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel={`Increase ${accessibilityLabel}`}
-        style={{ height: 22, width: 50, alignItems: 'center', justifyContent: 'center' }}
+      <ScrollView
+        ref={scrollRef}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={ITEM_HEIGHT}
+        decelerationRate="fast"
+        bounces={false}
+        overScrollMode="never"
+        nestedScrollEnabled
+        scrollEventThrottle={16}
+        onScrollBeginDrag={handleScrollBeginDrag}
+        onScroll={handleScroll}
+        onScrollEndDrag={handleScrollEndDrag}
+        onMomentumScrollEnd={handleMomentumScrollEnd}
+        contentContainerStyle={{ paddingVertical: ITEM_HEIGHT }}
       >
-        <ChevronIcon direction="up" />
-      </TouchableOpacity>
-
-      <Text
-        style={{
-          fontFamily: 'Inter_500Medium',
-          fontSize: 48,
-          lineHeight: 54,
-          color: '#181A1F',
-          letterSpacing: -0.6,
-          fontVariant: ['tabular-nums'],
-        }}
-      >
-        {display}
-      </Text>
-
-      <TouchableOpacity
-        onPress={() => onStep(-1)}
-        activeOpacity={0.5}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel={`Decrease ${accessibilityLabel}`}
-        style={{ height: 22, width: 50, alignItems: 'center', justifyContent: 'center' }}
-      >
-        <ChevronIcon direction="down" />
-      </TouchableOpacity>
+        {values.map((val, idx) => {
+          const isSelected = val === selectedValue;
+          return (
+            <TouchableOpacity
+              key={val}
+              onPress={() => handleTapItem(idx)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`${accessibilityLabel} ${formatValue(val)}`}
+              accessibilityState={{ selected: isSelected }}
+              style={{
+                height: ITEM_HEIGHT,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: isSelected ? 'Outfit_700Bold' : 'Inter_500Medium',
+                  fontSize: isSelected ? 34 : 23,
+                  lineHeight: isSelected ? 38 : 28,
+                  color: isSelected ? '#181A1F' : '#A0A7B4',
+                  opacity: isSelected ? 1 : 0.6,
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {formatValue(val)}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }
@@ -142,7 +229,7 @@ export default function OnboardingReminderScreen() {
     void loadProgress().then((progress) => {
       if (mounted && progress.dailyReminder) {
         setHour(wrapHour(progress.dailyReminder.hour));
-        setMinute(wrapMinute(progress.dailyReminder.minute));
+        setMinute(snapMinuteToFive(progress.dailyReminder.minute));
         setPeriod(progress.dailyReminder.period);
       }
     });
@@ -151,18 +238,16 @@ export default function OnboardingReminderScreen() {
     };
   }, []);
 
-  const stepHour = (delta: number) => {
-    setHour((prev) => wrapHour(prev + delta));
-    playUiTick();
+  const handleSelectPeriod = (next: TimePeriod) => {
+    if (next === period) return;
+    setPeriod(next);
+    playUiSelect();
   };
 
-  const stepMinute = (delta: number) => {
-    setMinute((prev) => wrapMinute(prev + delta * 5));
-    playUiTick();
-  };
-
-  const togglePeriod = () => {
-    setPeriod((prev) => (prev === 'AM' ? 'PM' : 'AM'));
+  const handlePresetPress = (preset: (typeof QUICK_PRESETS)[number]) => {
+    setHour(preset.hour);
+    setMinute(preset.minute);
+    setPeriod(preset.period);
     playUiSelect();
   };
 
@@ -180,14 +265,14 @@ export default function OnboardingReminderScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
-      <ScrollView
-        contentContainerStyle={{
-          flexGrow: 1,
+      {/* Plain View (not ScrollView) so wheel scrolling never fights an outer scroller */}
+      <View
+        style={{
+          flex: 1,
           paddingHorizontal: 24,
           paddingTop: 6,
           paddingBottom: 24,
         }}
-        showsVerticalScrollIndicator={false}
       >
         {/* Minimal top bar: back arrow + single thin progress bar (3/3) */}
         <TouchableOpacity
@@ -226,7 +311,7 @@ export default function OnboardingReminderScreen() {
           />
         </View>
 
-        <View style={{ flex: 0.7, minHeight: 28 }} />
+        <View style={{ flex: 0.65, minHeight: 24 }} />
 
         {/* Heading (English + calm Hindi subtitle) */}
         <View>
@@ -244,79 +329,182 @@ export default function OnboardingReminderScreen() {
           </Text>
         </View>
 
-        {/* Minimal Time Picker Card matching reference mockup 5.png */}
+        {/* Smooth native-feel wheel picker card */}
         <View
           style={{
-            marginTop: 28,
+            marginTop: 26,
             backgroundColor: '#FFFFFF',
-            borderRadius: 16,
+            borderRadius: 20,
             borderWidth: 1.2,
-            borderColor: '#DFE3EC',
+            borderColor: '#E2E6EF',
             paddingVertical: 14,
-            paddingHorizontal: 22,
+            paddingHorizontal: 18,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
             shadowColor: '#181A1F',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.04,
-            shadowRadius: 8,
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.05,
+            shadowRadius: 12,
             elevation: 2,
           }}
         >
-          <TimeValueControl
-            display={`${hour}`}
-            onStep={stepHour}
-            accessibilityLabel="hour"
-          />
-
-          <Text
+          {/* Unified Hour : Minute wheel region with soft centered highlight strip */}
+          <View
             style={{
-              width: 26,
-              textAlign: 'center',
-              fontFamily: 'Inter_500Medium',
-              fontSize: 40,
-              lineHeight: 46,
-              color: '#9CA3AF',
-              marginBottom: 4,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              position: 'relative',
+              paddingHorizontal: 8,
             }}
           >
-            :
-          </Text>
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                top: ITEM_HEIGHT,
+                height: ITEM_HEIGHT,
+                borderRadius: 12,
+                backgroundColor: '#EEF2FF',
+                borderWidth: 1,
+                borderColor: '#DCE3FE',
+              }}
+            />
 
-          <TimeValueControl
-            display={pad2(minute)}
-            onStep={stepMinute}
-            accessibilityLabel="minute"
-          />
+            <WheelColumn
+              values={HOURS}
+              selectedValue={hour}
+              onSelect={setHour}
+              accessibilityLabel="Hour"
+            />
 
-          <TouchableOpacity
-            onPress={togglePeriod}
-            activeOpacity={0.65}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel={`Switch period, currently ${period}`}
-            style={{
-              marginLeft: 20,
-              paddingHorizontal: 10,
-              paddingVertical: 8,
-              borderRadius: 10,
-            }}
-          >
             <Text
               style={{
-                fontFamily: 'Inter_500Medium',
-                fontSize: 36,
-                lineHeight: 42,
-                color: '#6E7482',
+                width: 18,
+                textAlign: 'center',
+                fontFamily: 'Outfit_700Bold',
+                fontSize: 30,
+                lineHeight: 34,
+                color: '#4F46E5',
+                marginBottom: 2,
               }}
             >
-              {period}
+              :
             </Text>
-          </TouchableOpacity>
+
+            <WheelColumn
+              values={MINUTES}
+              selectedValue={minute}
+              formatValue={pad2}
+              onSelect={setMinute}
+              accessibilityLabel="Minute"
+            />
+          </View>
+
+          {/* Crisp stacked AM / PM segmented toggle */}
+          <View
+            style={{
+              marginLeft: 18,
+              backgroundColor: '#F3F4F6',
+              borderRadius: 14,
+              padding: 4,
+              gap: 4,
+            }}
+          >
+            {(['AM', 'PM'] as const).map((option) => {
+              const isSelected = period === option;
+              return (
+                <TouchableOpacity
+                  key={option}
+                  onPress={() => handleSelectPeriod(option)}
+                  activeOpacity={0.78}
+                  accessibilityRole="button"
+                  accessibilityLabel={option}
+                  accessibilityState={{ selected: isSelected }}
+                  style={{
+                    minWidth: 62,
+                    height: 44,
+                    borderRadius: 10,
+                    backgroundColor: isSelected ? '#FFFFFF' : 'transparent',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    shadowColor: isSelected ? '#181A1F' : 'transparent',
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: isSelected ? 0.08 : 0,
+                    shadowRadius: 3,
+                    elevation: isSelected ? 1 : 0,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: isSelected ? 'Inter_700Bold' : 'Inter_500Medium',
+                      fontSize: 16,
+                      lineHeight: 20,
+                      color: isSelected ? '#4F46E5' : '#6B7280',
+                      includeFontPadding: false,
+                    }}
+                  >
+                    {option}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
-        <View style={{ flex: 1, minHeight: 36 }} />
+        {/* One-tap quick presets */}
+        <View
+          style={{
+            marginTop: 14,
+            flexDirection: 'row',
+            gap: 8,
+            justifyContent: 'center',
+          }}
+        >
+          {QUICK_PRESETS.map((preset) => {
+            const isMatch =
+              hour === preset.hour &&
+              minute === preset.minute &&
+              period === preset.period;
+            return (
+              <TouchableOpacity
+                key={preset.label}
+                onPress={() => handlePresetPress(preset)}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel={`Set reminder to ${preset.label}`}
+                accessibilityState={{ selected: isMatch }}
+                style={{
+                  flex: 1,
+                  height: 38,
+                  borderRadius: 10,
+                  backgroundColor: isMatch ? '#EEF2FF' : '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: isMatch ? '#C7D2FE' : '#E5E7EB',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: isMatch ? 'Inter_600SemiBold' : 'Inter_500Medium',
+                    fontSize: 13.5,
+                    lineHeight: 18,
+                    color: isMatch ? '#4338CA' : '#5C626E',
+                    includeFontPadding: false,
+                  }}
+                >
+                  {preset.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <View style={{ flex: 1, minHeight: 28 }} />
 
         {/* Primary Set reminder CTA */}
         <TouchableOpacity
@@ -394,7 +582,7 @@ export default function OnboardingReminderScreen() {
             transition={0}
           />
         </View>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }

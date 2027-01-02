@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ScrollView,
   Text,
@@ -10,15 +10,24 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 
+import { loadProgress } from '../../storage/progress';
+
+const DAY_1_ID = 'day-01-this-is';
+const DAY_1_SECTIONS = [
+  `${DAY_1_ID}:understand`,
+  `${DAY_1_ID}:arrange`,
+  `${DAY_1_ID}:say`,
+  `${DAY_1_ID}:answer`,
+] as const;
+
 interface TopicItem {
   day: number;
   title: string;
   status: 'active' | 'locked';
-  statusLine?: string;
 }
 
 const TOPICS: TopicItem[] = [
-  { day: 1, title: 'This is', status: 'active', statusLine: 'Active • In Progress' },
+  { day: 1, title: 'This is', status: 'active' },
   { day: 2, title: 'That is', status: 'locked' },
   { day: 3, title: 'These are', status: 'locked' },
   { day: 4, title: 'Those are', status: 'locked' },
@@ -75,6 +84,21 @@ function ActiveCheckCircle() {
   );
 }
 
+function UncheckedCircle({ inProgress }: { inProgress: boolean }) {
+  return (
+    <Svg width={28} height={28} viewBox="0 0 28 28" fill="none">
+      <Circle
+        cx={14}
+        cy={14}
+        r={12.5}
+        fill="#FFFFFF"
+        stroke={inProgress ? '#6366F1' : '#C7D2FE'}
+        strokeWidth={2.2}
+      />
+    </Svg>
+  );
+}
+
 function LockIcon() {
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
@@ -92,6 +116,26 @@ function LockIcon() {
 export default function TopicsScreen() {
   const router = useRouter();
   const [query, setQuery] = useState('');
+  const [day1StepsDone, setDay1StepsDone] = useState(0);
+  const [day1Completed, setDay1Completed] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let mounted = true;
+      void loadProgress().then((progress) => {
+        if (!mounted) return;
+        const completedSet = new Set(progress.completedSections);
+        const count = DAY_1_SECTIONS.filter((key) => completedSet.has(key)).length;
+        const isDone =
+          count === DAY_1_SECTIONS.length || Boolean(progress.lessonScores?.[DAY_1_ID]);
+        setDay1StepsDone(count);
+        setDay1Completed(isDone);
+      });
+      return () => {
+        mounted = false;
+      };
+    }, [])
+  );
 
   const filteredTopics = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
@@ -317,81 +361,98 @@ export default function TopicsScreen() {
                   {/* Right Topic Card */}
                   <View style={{ flex: 1, marginLeft: 12, marginBottom: isLast ? 0 : 14 }}>
                     {isActive ? (
-                      <TouchableOpacity
-                        onPress={() => router.push('/lesson/day-01-this-is/understand')}
-                        activeOpacity={0.9}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Day ${topic.day}: ${topic.title}. Active, Start`}
-                        style={{
-                          borderRadius: 16,
-                          backgroundColor: '#F4F3FE',
-                          borderWidth: 2,
-                          borderColor: '#4F46E5',
-                          paddingHorizontal: 16,
-                          paddingVertical: 14,
-                          flexDirection: 'row',
-                          alignItems: 'stretch',
-                          justifyContent: 'space-between',
-                        }}
-                      >
-                        <View style={{ flex: 1, paddingRight: 10 }}>
-                          <Text
+                      (() => {
+                        const isInProgress = !day1Completed && day1StepsDone > 0;
+                        const statusLine = day1Completed
+                          ? 'Completed'
+                          : isInProgress
+                            ? `In Progress • ${day1StepsDone}/4 steps`
+                            : 'Not started';
+                        const actionLabel = day1Completed
+                          ? 'Done • Review'
+                          : isInProgress
+                            ? 'Continue'
+                            : 'Active • Start';
+                        return (
+                          <TouchableOpacity
+                            onPress={() => router.push('/lesson/day-01-this-is/understand')}
+                            activeOpacity={0.9}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Day ${topic.day}: ${topic.title}. ${statusLine}. ${actionLabel}`}
                             style={{
-                              fontFamily: 'Inter_500Medium',
-                              fontSize: 13.5,
-                              lineHeight: 18,
-                              color: '#5C626E',
+                              borderRadius: 16,
+                              backgroundColor: '#F4F3FE',
+                              borderWidth: 2,
+                              borderColor: '#4F46E5',
+                              paddingHorizontal: 16,
+                              paddingVertical: 14,
+                              flexDirection: 'row',
+                              alignItems: 'stretch',
+                              justifyContent: 'space-between',
                             }}
                           >
-                            Day {topic.day}
-                          </Text>
-                          <Text
-                            style={{
-                              marginTop: 2,
-                              fontFamily: 'Outfit_700Bold',
-                              fontSize: 20,
-                              lineHeight: 26,
-                              color: '#181A1F',
-                            }}
-                          >
-                            {topic.title}
-                          </Text>
-                          {topic.statusLine ? (
-                            <Text
+                            <View style={{ flex: 1, paddingRight: 10 }}>
+                              <Text
+                                style={{
+                                  fontFamily: 'Inter_500Medium',
+                                  fontSize: 13.5,
+                                  lineHeight: 18,
+                                  color: '#5C626E',
+                                }}
+                              >
+                                Day {topic.day}
+                              </Text>
+                              <Text
+                                style={{
+                                  marginTop: 2,
+                                  fontFamily: 'Outfit_700Bold',
+                                  fontSize: 20,
+                                  lineHeight: 26,
+                                  color: '#181A1F',
+                                }}
+                              >
+                                {topic.title}
+                              </Text>
+                              <Text
+                                style={{
+                                  marginTop: 10,
+                                  fontFamily: 'Inter_500Medium',
+                                  fontSize: 13,
+                                  lineHeight: 18,
+                                  color: day1Completed ? '#047857' : '#5C626E',
+                                }}
+                              >
+                                {statusLine}
+                              </Text>
+                            </View>
+
+                            <View
                               style={{
-                                marginTop: 10,
-                                fontFamily: 'Inter_500Medium',
-                                fontSize: 13,
-                                lineHeight: 18,
-                                color: '#5C626E',
+                                alignItems: 'center',
+                                justifyContent: 'flex-end',
+                                gap: 6,
+                                paddingBottom: 10,
                               }}
                             >
-                              {topic.statusLine}
-                            </Text>
-                          ) : null}
-                        </View>
-
-                        <View
-                          style={{
-                            alignItems: 'center',
-                            justifyContent: 'flex-end',
-                            gap: 6,
-                            paddingBottom: 10,
-                          }}
-                        >
-                          <ActiveCheckCircle />
-                          <Text
-                            style={{
-                              fontFamily: 'Inter_600SemiBold',
-                              fontSize: 13.5,
-                              lineHeight: 18,
-                              color: '#10B981',
-                            }}
-                          >
-                            Active • Start
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
+                              {day1Completed ? (
+                                <ActiveCheckCircle />
+                              ) : (
+                                <UncheckedCircle inProgress={isInProgress} />
+                              )}
+                              <Text
+                                style={{
+                                  fontFamily: 'Inter_600SemiBold',
+                                  fontSize: 13.5,
+                                  lineHeight: 18,
+                                  color: day1Completed ? '#10B981' : '#4F46E5',
+                                }}
+                              >
+                                {actionLabel}
+                              </Text>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })()
                     ) : (
                       <View
                         accessibilityState={{ disabled: true }}
