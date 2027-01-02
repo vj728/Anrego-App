@@ -44,6 +44,12 @@ const BOOK_IMG = require('../../../../assets/images/lesson/book.webp');
 const CAT_IMG = require('../../../../assets/images/lesson/cat.webp');
 const PEN_IMG = require('../../../../assets/images/lesson/pen.webp');
 
+const APPLES_IMG = require('../../../../assets/images/lesson/apples.webp');
+const FLOWERS_IMG = require('../../../../assets/images/lesson/flowers.webp');
+const SPOONS_IMG = require('../../../../assets/images/lesson/spoons.webp');
+const BIRDS_IMG = require('../../../../assets/images/lesson/birds.webp');
+const STARS_IMG = require('../../../../assets/images/lesson/stars.webp');
+
 const RIGHT_SENTENCE_DELAY_MS = 300;
 const INTRO_AUTO_PLAY_DELAY_MS = 450;
 const TILE_LAYOUT_SPRING = LinearTransition.springify().damping(18).stiffness(190);
@@ -129,6 +135,83 @@ const ARRANGE_ITEMS: readonly ArrangeItem[] = [
     clipId: 'day-01-q-pen',
   },
 ];
+
+const DAY_2_ARRANGE_ITEMS: readonly ArrangeItem[] = [
+  {
+    id: 'd2-arr-1',
+    sentenceType: 'positive',
+    image: APPLES_IMG,
+    imageLabel: 'Three bright red apples',
+    labelHi: 'हाँ वाला वाक्य',
+    hindiMeaning: 'ये सेब हैं।',
+    correctSentence: 'These are apples.',
+    words: ['these', 'are', 'apples'],
+    clipId: 'day-02-s1-pos-01',
+  },
+  {
+    id: 'd2-arr-2',
+    sentenceType: 'positive',
+    image: FLOWERS_IMG,
+    imageLabel: 'Bunch of colourful flowers',
+    labelHi: 'हाँ वाला वाक्य',
+    hindiMeaning: 'ये फूल हैं।',
+    correctSentence: 'These are flowers.',
+    words: ['these', 'are', 'flowers'],
+    clipId: 'day-02-s1-pos-02',
+  },
+  {
+    id: 'd2-arr-3',
+    sentenceType: 'negative',
+    image: SPOONS_IMG,
+    imageLabel: 'Three shiny spoons',
+    labelHi: 'ना वाला वाक्य',
+    hindiMeaning: 'ये प्लेटें नहीं हैं।',
+    correctSentence: 'These are not plates.',
+    words: ['these', 'are', 'not', 'plates'],
+    clipId: 'day-02-s1-neg-02',
+  },
+  {
+    id: 'd2-arr-4',
+    sentenceType: 'question',
+    image: BIRDS_IMG,
+    imageLabel: 'Three friendly cartoon birds',
+    labelHi: 'सवाल',
+    hindiMeaning: 'क्या ये पक्षी हैं?',
+    correctSentence: 'Are these birds?',
+    words: ['are', 'these', 'birds'],
+    clipId: 'day-02-s1-q-01',
+  },
+  {
+    id: 'd2-arr-5',
+    sentenceType: 'question',
+    image: STARS_IMG,
+    imageLabel: 'Three glowing yellow stars',
+    labelHi: 'सवाल',
+    hindiMeaning: 'क्या ये तारे हैं?',
+    correctSentence: 'Are these stars?',
+    words: ['are', 'these', 'stars'],
+    clipId: 'day-02-s1-q-03',
+  },
+];
+
+interface ArrangeConfig {
+  readonly id: string;
+  readonly items: readonly ArrangeItem[];
+  readonly nextStepReady: boolean;
+}
+
+const ARRANGE_CONFIGS: Record<string, ArrangeConfig> = {
+  'day-01-this-is': {
+    id: 'day-01-this-is',
+    items: ARRANGE_ITEMS,
+    nextStepReady: true,
+  },
+  'day-02-these-are': {
+    id: 'day-02-these-are',
+    items: DAY_2_ARRANGE_ITEMS,
+    nextStepReady: false,
+  },
+};
 
 type RoundPhase = 'building' | 'correct' | 'wrong_retry' | 'wrong_final';
 type PlaybackMode = 'normal' | 'slow' | null;
@@ -224,16 +307,17 @@ export default function ArrangeScreen() {
     queue?: string;
   }>();
   const lessonId = typeof id === 'string' && id.length > 0 ? id : 'day-01-this-is';
+  const config = ARRANGE_CONFIGS[lessonId] ?? ARRANGE_CONFIGS['day-01-this-is'];
   const isPractice = practice === '1';
   const [practiceQueue] = useState<string[]>(() =>
     isPractice ? parsePracticeQueue(queue) : []
   );
   const [activeItems] = useState<ArrangeItem[]>(() => {
-    if (!isPractice) return [...ARRANGE_ITEMS];
+    if (!isPractice) return [...config.items];
     const filtered = practiceQueue
-      .map((qid) => ARRANGE_ITEMS.find((item) => item.id === qid))
+      .map((qid) => config.items.find((item) => item.id === qid))
       .filter((item): item is ArrangeItem => Boolean(item));
-    return filtered.length > 0 ? filtered : [...ARRANGE_ITEMS];
+    return filtered.length > 0 ? filtered : [...config.items];
   });
 
   const totalQuestions = activeItems.length;
@@ -509,8 +593,14 @@ export default function ArrangeScreen() {
     return (
       <StepBreatherCard
         completedStep={2}
+        nextLabelOverride={config.nextStepReady ? undefined : 'Steps 3–4 coming soon'}
+        buttonLabelOverride={config.nextStepReady ? undefined : 'Back to Topics'}
         onContinue={() => {
-          router.push(`/lesson/${lessonId}/say` as never);
+          if (config.nextStepReady) {
+            router.push(`/lesson/${config.id}/say` as never);
+          } else {
+            router.replace('/(tabs)/topics');
+          }
         }}
       />
     );

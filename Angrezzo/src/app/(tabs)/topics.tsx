@@ -372,18 +372,21 @@ export default function TopicsScreen() {
                         };
                         const isCompleted = stats.completed;
                         const isInProgress = !isCompleted && stats.stepsDone > 0;
-                        const isDay2Partial = targetLessonId === 'day-02-these-are' && isInProgress;
+                        const isDay2AllBuiltDone =
+                          targetLessonId === 'day-02-these-are' &&
+                          !isCompleted &&
+                          stats.stepsDone >= 2;
                         const statusLine = isCompleted
                           ? 'Completed'
-                          : isDay2Partial
-                            ? 'Step 1 done • More steps soon'
+                          : isDay2AllBuiltDone
+                            ? 'Steps 1–2 done • More steps soon'
                             : isInProgress
                               ? `In Progress • ${stats.stepsDone}/4 steps`
                               : 'Not started';
                         const actionLabel = isCompleted
                           ? 'Done • Review'
-                          : isDay2Partial
-                            ? 'Review Step 1'
+                          : isDay2AllBuiltDone
+                            ? 'Review'
                             : isInProgress
                               ? 'Continue'
                               : 'Active • Start';

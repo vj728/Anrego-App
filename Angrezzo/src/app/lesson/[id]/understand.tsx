@@ -259,7 +259,7 @@ const DAY_1_CONFIG: UnderstandConfig = {
 
 const DAY_2_CONFIG: UnderstandConfig = {
   id: 'day-02-these-are',
-  nextStepReady: false,
+  nextStepReady: true,
   introImage: THESE_INTRO,
   introImageAlt: 'Smiling boy pointing at nearby apples and toys',
   introTerm: 'These are',
