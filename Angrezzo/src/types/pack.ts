@@ -104,7 +104,11 @@ export interface MatchResult {
   grade: Exclude<AppGrade, 'none'>;
   normalizedTop: string;
   matchedAnswer: string | null;
-  feedbackCode: 'exact_match' | 'missing_not' | 'missing_a' | 'mismatch';
+  feedbackCode: 'exact_match' | 'sound_alike' | 'missing_not' | 'missing_a' | 'mismatch';
+  /** Object word to practise when feedbackCode === 'sound_alike'. */
+  soundAlikeWord?: string;
+  /** Mis-recognized spoken word when feedbackCode === 'sound_alike'. */
+  soundAlikeHeard?: string;
   messageEn: string;
   messageHi: string;
 }

@@ -7,6 +7,15 @@ const ASR_WORD_FIXES: Record<string, string> = {
   desh: 'this',
 };
 
+/** Grammar words that are never forgiven as sound-alikes or dropped words. */
+const PROTECTED_WORDS = new Set(['a', 'is', 'this', 'not']);
+
+/** Verified Android en-IN sound-alike list for object words only. Add pairs only when testing shows them. */
+export const SOUND_ALIKE_WORDS: Record<string, readonly string[]> = {
+  bag: ['bad', 'beg'],
+  bed: ['bad'],
+};
+
 const CONTRACTION_RULES: Array<[RegExp, string]> = [
   [/\bisn't\b/g, 'is not'],
   [/\bit's\b/g, 'it is'],
@@ -56,6 +65,153 @@ function isMissingOnlySingleA(expectedTokens: string[], spokenTokens: string[]):
   return false;
 }
 
+function findSingleSoundAlikeDiff(
+  expectedTokens: string[],
+  spokenTokens: string[]
+): { expectedWord: string; spokenWord: string } | null {
+  if (expectedTokens.length !== spokenTokens.length) return null;
+  let diffIndex = -1;
+  for (let i = 0; i < expectedTokens.length; i += 1) {
+    if (expectedTokens[i] !== spokenTokens[i]) {
+      if (diffIndex !== -1) {
+        return null;
+      }
+      diffIndex = i;
+    }
+  }
+  if (diffIndex === -1) return null;
+
+  const expectedWord = expectedTokens[diffIndex];
+  const spokenWord = spokenTokens[diffIndex];
+  if (PROTECTED_WORDS.has(expectedWord)) return null;
+
+  const soundAlikes = SOUND_ALIKE_WORDS[expectedWord];
+  if (!soundAlikes || !soundAlikes.includes(spokenWord)) return null;
+
+  return { expectedWord, spokenWord };
+}
+
+export interface DiffToken {
+  text: string;
+  status: 'match' | 'wrong';
+}
+
+export interface WordDiffResult {
+  heardTokens: DiffToken[];
+  expectedTokens: DiffToken[];
+}
+
+function computeLcsMatches(a: string[], b: string[]): { matchA: boolean[]; matchB: boolean[] } {
+  const m = a.length;
+  const n = b.length;
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+
+  for (let i = m - 1; i >= 0; i -= 1) {
+    for (let j = n - 1; j >= 0; j -= 1) {
+      if (a[i].length > 0 && a[i] === b[j]) {
+        dp[i][j] = dp[i + 1][j + 1] + 1;
+      } else {
+        dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+  }
+
+  const matchA = new Array<boolean>(m).fill(false);
+  const matchB = new Array<boolean>(n).fill(false);
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (a[i].length > 0 && a[i] === b[j]) {
+      matchA[i] = true;
+      matchB[j] = true;
+      i += 1;
+      j += 1;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      i += 1;
+    } else {
+      j += 1;
+    }
+  }
+  return { matchA, matchB };
+}
+
+function tokenEditDistance(a: string[], b: string[]): number {
+  const m = a.length;
+  const n = b.length;
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  for (let i = 0; i <= m; i += 1) dp[i][0] = i;
+  for (let j = 0; j <= n; j += 1) dp[0][j] = j;
+  for (let i = 1; i <= m; i += 1) {
+    for (let j = 1; j <= n; j += 1) {
+      if (a[i - 1] === b[j - 1]) {
+        dp[i][j] = dp[i - 1][j - 1];
+      } else {
+        dp[i][j] = 1 + Math.min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1]);
+      }
+    }
+  }
+  return dp[m][n];
+}
+
+/**
+ * Picks the closest accepted answer to compare against when highlighting wrong words.
+ */
+export function pickClosestExpected(
+  heardText: string,
+  acceptedAnswers: string[],
+  fallbackExpected: string
+): string {
+  if (acceptedAnswers.length === 0) return fallbackExpected;
+  const spoken = normalizeSentence(heardText);
+  const spokenTokens = spoken ? spoken.split(' ') : [];
+  if (spokenTokens.length === 0) return fallbackExpected;
+
+  const candidates = acceptedAnswers.includes(fallbackExpected)
+    ? [fallbackExpected, ...acceptedAnswers.filter((c) => c !== fallbackExpected)]
+    : acceptedAnswers;
+
+  let best = fallbackExpected;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const candidate of candidates) {
+    const exp = normalizeSentence(candidate);
+    const expTokens = exp ? exp.split(' ') : [];
+    const dist = tokenEditDistance(spokenTokens, expTokens);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+/**
+ * Computes word-level diff tokens so wrong feedback highlights only the wrong words,
+ * never the entire sentence.
+ */
+export function buildWordDiff(heardText: string, expectedText: string): WordDiffResult {
+  const rawHeard = heardText.trim().split(/\s+/).filter(Boolean);
+  const rawExpected = expectedText.trim().split(/\s+/).filter(Boolean);
+
+  const normHeard = rawHeard.map((w) => normalizeSentence(w));
+  const normExpected = rawExpected.map((w) => normalizeSentence(w));
+
+  const { matchA, matchB } = computeLcsMatches(normHeard, normExpected);
+
+  return {
+    heardTokens: rawHeard.map((text, idx) => ({
+      text,
+      status:
+        matchA[idx] || FILLER_WORDS.has(text.toLowerCase().replace(/[^a-z]/g, ''))
+          ? 'match'
+          : 'wrong',
+    })),
+    expectedTokens: rawExpected.map((text, idx) => ({
+      text,
+      status: matchB[idx] ? 'match' : 'wrong',
+    })),
+  };
+}
+
 /**
  * Grades ONLY the top transcript against the question's strict accepted allowlist.
  * Alternatives are logged separately and are never used to turn a wrong top transcript green.
@@ -77,6 +233,28 @@ export function gradeSpokenAnswer(
         messageEn: 'Correct!',
         messageHi: 'सही!',
       };
+    }
+  }
+
+  // If ONLY a non-protected object word differs and is on its verified sound-alike list,
+  // accept as green with a small amber practice tip for that word.
+  if (normalizedTop.length > 0) {
+    const spokenTokens = normalizedTop.split(' ');
+    for (const candidate of acceptedAnswers) {
+      const expectedTokens = normalizeSentence(candidate).split(' ');
+      const diff = findSingleSoundAlikeDiff(expectedTokens, spokenTokens);
+      if (diff) {
+        return {
+          grade: 'green',
+          normalizedTop,
+          matchedAnswer: candidate,
+          feedbackCode: 'sound_alike',
+          soundAlikeWord: diff.expectedWord,
+          soundAlikeHeard: diff.spokenWord,
+          messageEn: `Practise this word: ${diff.expectedWord}`,
+          messageHi: `इस शब्द का अभ्यास करें: ${diff.expectedWord}`,
+        };
+      }
     }
   }
 

@@ -1,7 +1,8 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { Platform } from 'react-native';
 
-import type { SpeechAttemptLog } from '../types/pack';
+import type { MatchResult, SpeechAttemptLog, SupportedLocale } from '../types/pack';
 import { computeGoNoGoReport } from './metrics';
 
 const LOG_FILENAME = 'angrezzo-speech-logs.jsonl';
@@ -21,6 +22,75 @@ export async function appendSpeechLog(entry: SpeechAttemptLog): Promise<void> {
     file.create({ intermediates: true });
   }
   file.write(`${JSON.stringify(entry)}\n`, { append: true });
+}
+
+/**
+ * Silently logs what the mic heard in Steps 3 & 4 to the local JSONL speech log
+ * (and Metro console in dev) so sound-alike pairs can be reviewed from real testing.
+ * Never throws or blocks lesson UI.
+ */
+export async function logLessonMicAttempt(params: {
+  lessonId: string;
+  questionId: string;
+  section: 'say' | 'answer';
+  attemptNumber: number;
+  locale: SupportedLocale;
+  expectedPrimary: string;
+  acceptedAnswers: string[];
+  topTranscript: string;
+  alternatives: string[];
+  result: MatchResult;
+}): Promise<void> {
+  const entry: SpeechAttemptLog = {
+    id: `${params.section}-${params.questionId}-${Date.now()}`,
+    timestamp: new Date().toISOString(),
+    participantId: 'lesson',
+    sessionId: params.lessonId,
+    lessonId: params.lessonId,
+    questionId: params.questionId,
+    section: params.section,
+    attemptNumber: params.attemptNumber,
+    locale: params.locale,
+    deviceManufacturer: '',
+    deviceModel: '',
+    androidVersion: String(Platform.Version ?? ''),
+    eventType: 'graded',
+    expectedPrimary: params.expectedPrimary,
+    acceptedAnswers: params.acceptedAnswers,
+    topTranscript: params.topTranscript,
+    alternatives: params.alternatives,
+    normalizedTop: params.result.normalizedTop,
+    appGrade: params.result.grade,
+    feedbackCode: params.result.feedbackCode,
+    sttErrorCode: null,
+    observerLabel: null,
+    wrongReason: null,
+    observerNote:
+      params.result.feedbackCode === 'sound_alike'
+        ? `sound_alike:${params.result.soundAlikeHeard ?? ''}->${params.result.soundAlikeWord ?? ''}`
+        : '',
+    labeledAt: null,
+    revealedAt: null,
+  };
+
+  if (__DEV__) {
+    console.info('[mic]', {
+      section: entry.section,
+      questionId: entry.questionId,
+      heard: entry.topTranscript,
+      alternatives: entry.alternatives,
+      normalized: entry.normalizedTop,
+      grade: entry.appGrade,
+      feedbackCode: entry.feedbackCode,
+      note: entry.observerNote || undefined,
+    });
+  }
+
+  try {
+    await appendSpeechLog(entry);
+  } catch {
+    // Non-fatal: logging must never interrupt a lesson.
+  }
 }
 
 export async function readAllSpeechLogs(): Promise<SpeechAttemptLog[]> {

@@ -27,6 +27,7 @@ import {
   SpeakerIcon,
 } from '../../../components/audio-controls';
 import { StepBreatherCard } from '../../../components/step-breather-card';
+import { SoundAlikeTip, WordDiffText } from '../../../components/word-diff-text';
 import {
   hydrateSoundAndHaptics,
   playRightSfx,
@@ -34,7 +35,8 @@ import {
   playWrongSfx,
   stopSfx,
 } from '../../../speech/feedback';
-import { gradeSpokenAnswer } from '../../../speech/match';
+import { logLessonMicAttempt } from '../../../speech/logs';
+import { buildWordDiff, gradeSpokenAnswer } from '../../../speech/match';
 import {
   abortSpeechRecognition,
   extractTranscripts,
@@ -186,7 +188,7 @@ const SAY_ITEMS: readonly SayItem[] = [
 ];
 
 type RoundPhase = 'idle' | 'listening' | 'correct' | 'wrong_retry' | 'wrong_final';
-type PlaybackMode = 'prompt' | 'answer_normal' | 'answer_slow' | null;
+type PlaybackMode = 'prompt' | 'answer_normal' | 'answer_slow' | 'word_tip' | null;
 
 function BackArrowIcon() {
   return (
@@ -325,6 +327,7 @@ export default function SayScreen() {
   const [interimText, setInterimText] = useState('');
   const [heardText, setHeardText] = useState('');
   const [isMissingA, setIsMissingA] = useState(false);
+  const [soundAlikeWord, setSoundAlikeWord] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ en: string; hi: string } | null>(null);
   const [consecutiveNonSpeech, setConsecutiveNonSpeech] = useState(0);
   const [showBreather, setShowBreather] = useState(false);
@@ -339,9 +342,11 @@ export default function SayScreen() {
   const isFocusedRef = useRef(true);
   const questionIndexRef = useRef(0);
   const attemptRef = useRef<1 | 2>(1);
+  const localeRef = useRef<SupportedLocale>('en-IN');
 
   questionIndexRef.current = questionIndex;
   attemptRef.current = attempt;
+  localeRef.current = locale;
 
   // Reanimated shared values
   const promptPulse = useSharedValue(0);
@@ -529,6 +534,30 @@ export default function SayScreen() {
     [clearAudioTimers]
   );
 
+  const handleToggleWordTip = useCallback(
+    (word: string) => {
+      if (playbackMode === 'word_tip') {
+        clearAudioTimers();
+        stopSpeaking();
+        setPlaybackMode(null);
+        return;
+      }
+      clearAudioTimers();
+      setPlaybackMode('word_tip');
+      speakText(
+        word,
+        'en-IN',
+        false,
+        () => {
+          setPlaybackMode((prev) => (prev === 'word_tip' ? null : prev));
+        },
+        undefined,
+        0.9
+      );
+    },
+    [clearAudioTimers, playbackMode]
+  );
+
   const registerNonSpeech = useCallback((en: string, hi: string) => {
     // Silence or no internet is NEVER red and does NOT count as a wrong attempt.
     listeningRef.current = false;
@@ -539,7 +568,7 @@ export default function SayScreen() {
   }, []);
 
   const handleGradedResult = useCallback(
-    (topTranscript: string) => {
+    (topTranscript: string, alternatives: string[]) => {
       const item = items[questionIndexRef.current];
       const currentAttempt = attemptRef.current;
 
@@ -552,8 +581,24 @@ export default function SayScreen() {
       const result = gradeSpokenAnswer(topTranscript, [item.expected]);
       const isCorrect = result.grade === 'green';
 
+      void logLessonMicAttempt({
+        lessonId,
+        questionId: item.id,
+        section: 'say',
+        attemptNumber: currentAttempt,
+        locale: localeRef.current,
+        expectedPrimary: item.expected,
+        acceptedAnswers: [item.expected],
+        topTranscript,
+        alternatives,
+        result,
+      });
+
       setHeardText(topTranscript);
       setIsMissingA(!isCorrect && result.feedbackCode === 'missing_a');
+      setSoundAlikeWord(
+        result.feedbackCode === 'sound_alike' ? result.soundAlikeWord ?? null : null
+      );
 
       if (isPractice) {
         if (isCorrect) {
@@ -595,13 +640,13 @@ export default function SayScreen() {
         }
       }, FEEDBACK_VOICE_DELAY_MS);
     },
-    [clearSpeechTimers, isPractice, items, openSheet, playAnswerAudio]
+    [clearSpeechTimers, isPractice, items, lessonId, openSheet, playAnswerAudio]
   );
 
   // Speech recognition events
   useSpeechRecognitionEvent('result', (event) => {
     if (!listeningRef.current) return;
-    const { topTranscript } = extractTranscripts(event.results);
+    const { topTranscript, alternatives } = extractTranscripts(event.results);
     if (!event.isFinal) {
       if (topTranscript) setInterimText(topTranscript);
       return;
@@ -616,7 +661,7 @@ export default function SayScreen() {
       );
       return;
     }
-    handleGradedResult(topTranscript);
+    handleGradedResult(topTranscript, alternatives);
   });
 
   useSpeechRecognitionEvent('error', (event) => {
@@ -801,6 +846,7 @@ export default function SayScreen() {
     hideSheet();
     setHeardText('');
     setIsMissingA(false);
+    setSoundAlikeWord(null);
     setInterimText('');
     setNotice(null);
     setAttempt(2);
@@ -822,6 +868,7 @@ export default function SayScreen() {
       setShowHint(false);
       setHeardText('');
       setIsMissingA(false);
+      setSoundAlikeWord(null);
       setInterimText('');
       setNotice(null);
       if (skipped) {
@@ -1468,6 +1515,14 @@ export default function SayScreen() {
               </View>
             </View>
 
+            {soundAlikeWord ? (
+              <SoundAlikeTip
+                word={soundAlikeWord}
+                playing={playbackMode === 'word_tip'}
+                onPlay={() => handleToggleWordTip(soundAlikeWord)}
+              />
+            ) : null}
+
             <TouchableOpacity
               onPress={() => void advanceQuestion(false)}
               activeOpacity={0.88}
@@ -1595,41 +1650,53 @@ export default function SayScreen() {
                       )}
                     </Text>
                   </>
-                ) : (
-                  <>
-                    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7 }}>
-                      <View style={{ marginTop: 3 }}>
-                        <CrossIcon color="#B91C1C" />
+                ) : (() => {
+                  const diff = buildWordDiff(heardText, currentItem.expected);
+                  return (
+                    <>
+                      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7 }}>
+                        <View style={{ marginTop: 3 }}>
+                          <CrossIcon color="#B91C1C" />
+                        </View>
+                        <Text
+                          style={{
+                            flex: 1,
+                            fontFamily: 'Inter_600SemiBold',
+                            fontSize: 16,
+                            lineHeight: 23,
+                            color: '#5C626E',
+                          }}
+                        >
+                          You said:{' '}
+                          <WordDiffText
+                            tokens={diff.heardTokens}
+                            variant="heard"
+                            fontSize={17}
+                            lineHeight={23}
+                          />
+                        </Text>
                       </View>
+
                       <Text
                         style={{
-                          flex: 1,
-                          fontFamily: 'Outfit_700Bold',
-                          fontSize: 19,
-                          lineHeight: 24,
-                          color: '#B91C1C',
+                          marginTop: 6,
+                          fontFamily: 'Inter_500Medium',
+                          fontSize: 15,
+                          lineHeight: 22,
+                          color: '#5C626E',
                         }}
                       >
-                        You said: {heardText}
+                        Correct:{' '}
+                        <WordDiffText
+                          tokens={diff.expectedTokens}
+                          variant="expected"
+                          fontSize={15}
+                          lineHeight={22}
+                        />
                       </Text>
-                    </View>
-
-                    <Text
-                      style={{
-                        marginTop: 6,
-                        fontFamily: 'Inter_500Medium',
-                        fontSize: 15,
-                        lineHeight: 22,
-                        color: '#181A1F',
-                      }}
-                    >
-                      Correct:{' '}
-                      <Text style={{ fontFamily: 'Outfit_700Bold' }}>
-                        {currentItem.expected}
-                      </Text>
-                    </Text>
-                  </>
-                )}
+                    </>
+                  );
+                })()}
               </View>
 
               <FeedbackSpeakerButton
